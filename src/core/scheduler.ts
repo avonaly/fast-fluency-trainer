@@ -34,14 +34,21 @@ function toFsrs(s: CardState): FsrsCard {
   };
 }
 
-/** Apply one event to the state map (mutates). Ungraded answers change nothing. */
-export function applyEvent(states: StateMap, ev: ReviewEvent, sched: FSRS): void {
+/**
+ * Apply one event to the state map (mutates). Ungraded answers change
+ * nothing. A graded answer to a card that was already graded in the same
+ * scheduling day is also skipped: with several devices syncing, two of them
+ * may each mark "their" first answer of the day as graded, and only the
+ * earliest one should move the schedule.
+ */
+export function applyEvent(states: StateMap, ev: ReviewEvent, sched: FSRS, dayStartHour = 4): void {
   if (ev.kind === 'reset') {
     states.delete(ev.cardId);
     return;
   }
   if (!ev.graded) return;
   const prev = states.get(ev.cardId);
+  if (prev && !isGraded(prev, new Date(ev.ts), dayStartHour)) return;
   const at = new Date(ev.ts);
   const base: FsrsCard = prev ? toFsrs(prev) : createEmptyCard(at);
   const next = sched.next(base, at, ev.rating).card;
@@ -65,10 +72,13 @@ export function sortEvents<T extends ReviewEvent>(events: T[]): T[] {
 }
 
 /** Rebuild all card state from the review log (the source of truth). */
-export function replay(events: ReviewEvent[], settings: Pick<Settings, 'requestRetention' | 'maximumInterval'>): StateMap {
+export function replay(
+  events: ReviewEvent[],
+  settings: Pick<Settings, 'requestRetention' | 'maximumInterval'> & { dayStartHour?: number },
+): StateMap {
   const sched = makeScheduler(settings);
   const states: StateMap = new Map();
-  for (const ev of sortEvents(events)) applyEvent(states, ev, sched);
+  for (const ev of sortEvents(events)) applyEvent(states, ev, sched, settings.dayStartHour ?? 4);
   return states;
 }
 

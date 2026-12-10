@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Controller } from '../app/controller';
+import type { SyncClient } from '../app/sync';
 import { APP_VERSION, BUILD_TIME, ensurePersistence, isIOS, isStandalone, sw, type PersistInfo } from '../app/platform';
 import { familyOrder } from '../core/deck';
 import { dueCards } from '../core/plan';
@@ -7,14 +8,16 @@ import { cardStats, counts, learnState, type CardStats, type LearnState } from '
 import { familyProgress } from '../core/unlock';
 import type { Card, DeckFile, DeckSettings } from '../core/types';
 import { backupOverdue, useController } from './App';
+import { SyncPanel, useSync } from './SyncPanel';
 
 const fmtDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'never';
 const fmtSec = (ms: number | null) => (ms === null ? '–' : `${(ms / 1000).toFixed(1)} s`);
 const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`);
 
-export function Parent({ c, onClose }: { c: Controller; onClose: () => void }) {
+export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClose: () => void }) {
   useController(c);
+  useSync(s);
   const [persist, setPersist] = useState<PersistInfo | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const now = new Date();
@@ -26,7 +29,7 @@ export function Parent({ c, onClose }: { c: Controller; onClose: () => void }) {
   const stats = useMemo(() => cardStats(c.events), [c.events.length]);
   const n = counts(c.cards, c.states, c.events, c.settings, now);
   const due = new Set(dueCards(c.cards, c.states, c.settings, now).map((x) => x.id));
-  const overdue = backupOverdue(c, now);
+  const overdue = backupOverdue(c, s, now);
 
   const flash = (m: string) => {
     setMsg(m);
@@ -37,8 +40,8 @@ export function Parent({ c, onClose }: { c: Controller; onClose: () => void }) {
     <div class="parent" data-testid="parent">
       <div class="head">
         <h1>Grown-ups</h1>
-        <button type="button" class="btn primary" onClick={onClose} data-testid="close-parent">
-          Back to practice
+        <button type="button" class={`btn ${s.role === 'parent' ? '' : 'primary'}`} onClick={onClose} data-testid="close-parent">
+          {s.role === 'parent' ? 'Practise on this device' : 'Back to practice'}
         </button>
       </div>
 
@@ -104,6 +107,9 @@ export function Parent({ c, onClose }: { c: Controller; onClose: () => void }) {
         <DeckSettingsPanel key={d.deckId} c={c} deck={d} first={i === 0} />
       ))}
 
+      <h2>Sync between devices</h2>
+      <SyncPanel s={s} flash={flash} />
+
       <h2>Backup and decks</h2>
       <div class="panel">
         <div class="field">
@@ -124,7 +130,7 @@ export function Parent({ c, onClose }: { c: Controller; onClose: () => void }) {
               onChange={(e) => {
                 const f = (e.target as HTMLInputElement).files?.[0];
                 (e.target as HTMLInputElement).value = '';
-                if (f) void importFile(c, f, flash);
+                if (f) void importFile(c, s, f, flash);
               }}
             />
           </label>
@@ -405,12 +411,16 @@ async function exportBackup(c: Controller, flash: (m: string) => void) {
   }
 }
 
-async function importFile(c: Controller, f: File, flash: (m: string) => void) {
+async function importFile(c: Controller, s: SyncClient, f: File, flash: (m: string) => void) {
   try {
     const data = JSON.parse(await f.text());
     if (data && data.app) {
-      if (!confirm('Restore this backup? It replaces all decks, settings and progress on this device.')) return;
+      const msg = s.status.enabled
+        ? 'Restore this backup? Its answers are merged into the family’s progress and its settings replace the current ones.'
+        : 'Restore this backup? It replaces all decks, settings and progress on this device.';
+      if (!confirm(msg)) return;
       await c.restore(data);
+      await s.afterRestore();
       flash('Backup restored.');
     } else {
       const d = await c.importDeck(data);

@@ -4,6 +4,7 @@ import { builtInDecks } from '../core/defaultDecks';
 import { planSession, type Plan } from '../core/plan';
 import { applyEvent, makeAnswerEvent, makeScheduler, replay, type StateMap } from '../core/scheduler';
 import { StudySession, type Attempt } from '../core/session';
+import { mergeDecks, mergeSettings, stampAll, stampClock, type SettingsClock, type SyncResponse } from '../core/sync';
 import { computeUnlocks, nextLockedFamily } from '../core/unlock';
 import {
   DEFAULT_DECK_SETTINGS,
@@ -31,12 +32,21 @@ export class Controller {
   decks: DeckFile[] = [];
   cards: Card[] = [];
   settings: Settings = defaultSettings();
+  /** When each settings field last changed (for sync merges). */
+  settingsClock: SettingsClock = {};
   events: ReviewEvent[] = [];
   states: StateMap = new Map();
   deviceId = '';
   session: StudySession | null = null;
   lastPlan: Plan | null = null;
+  /** Ids of local events not yet pushed to the sync server. */
+  pending = new Set<string>();
+  /** Record pending events (on while sync is turned on). */
+  trackPending = false;
+  /** Called after any local change worth syncing. */
+  onLocalChange: (() => void) | null = null;
   private listeners = new Set<() => void>();
+  private eventIds = new Set<string>();
 
   constructor(
     private repo: Repo,
@@ -50,6 +60,10 @@ export class Controller {
   private emit(): void {
     for (const fn of this.listeners) fn();
   }
+  private changed(): void {
+    this.emit();
+    this.onLocalChange?.();
+  }
 
   async init(): Promise<void> {
     this.deviceId = (await this.repo.getMeta<string>('deviceId')) ?? '';
@@ -59,14 +73,18 @@ export class Controller {
     }
     const stored = await this.repo.getSettings();
     this.settings = { ...defaultSettings(), ...stored };
+    this.settingsClock = (await this.repo.getMeta<SettingsClock>('settingsClock')) ?? {};
+    this.pending = new Set((await this.repo.getMeta<string[]>('pending')) ?? []);
     this.decks = await this.repo.getDecks();
-    // Seed or upgrade the built-in decks.
+    // Seed or upgrade the built-in decks. Not stamped: a device joining a
+    // family must take the family's settings, not its own defaults.
     for (const d of builtInDecks()) {
       const have = this.decks.find((x) => x.deckId === d.deckId);
       if (!have || have.version < d.version) await this.saveDeck(d, false);
     }
     if (!stored) await this.repo.putSettings(this.settings);
     this.events = await this.repo.getEvents();
+    this.eventIds = new Set(this.events.map((e) => e.id));
     this.rebuild();
     await this.refreshUnlocks();
     this.emit();
@@ -82,23 +100,100 @@ export class Controller {
     this.states = replay(this.events, this.settings);
   }
 
-  private async saveDeck(deck: DeckFile, emit = true): Promise<void> {
-    await this.repo.putDeck(deck);
-    this.decks = [...this.decks.filter((d) => d.deckId !== deck.deckId), deck];
-    this.settings = settingsAfterImport(this.settings, deck);
-    await this.repo.putSettings(this.settings);
-    if (emit) {
-      this.rebuild();
-      this.emit();
+  private async saveSettings(next: Settings, stamp = true): Promise<void> {
+    if (stamp) {
+      this.settingsClock = stampClock(this.settingsClock, this.settings, next, this.env.now().toISOString());
+      await this.repo.putMeta('settingsClock', this.settingsClock);
     }
+    this.settings = next;
+    await this.repo.putSettings(next);
   }
 
-  private async refreshUnlocks(): Promise<void> {
+  private async saveDeck(deck: DeckFile, stamp = true): Promise<void> {
+    await this.repo.putDeck(deck);
+    this.decks = [...this.decks.filter((d) => d.deckId !== deck.deckId), deck];
+    await this.saveSettings(settingsAfterImport(this.settings, deck), stamp);
+  }
+
+  private async refreshUnlocks(): Promise<boolean> {
     const u = computeUnlocks(this.cards, this.states, this.settings);
-    if (u.length !== this.settings.unlockedFamilies.length) {
-      this.settings = { ...this.settings, unlockedFamilies: u };
-      await this.repo.putSettings(this.settings);
+    if (u.length === this.settings.unlockedFamilies.length) return false;
+    await this.saveSettings({ ...this.settings, unlockedFamilies: u });
+    return true;
+  }
+
+  private async appendLocal(evs: ReviewEvent[]): Promise<void> {
+    await this.repo.appendEvents(evs);
+    for (const e of evs) {
+      this.events.push(e);
+      this.eventIds.add(e.id);
     }
+    if (this.trackPending) await this.addPending(evs.map((e) => e.id));
+  }
+
+  // ---- Sync support -------------------------------------------------
+
+  /** Make this device's settings authoritative (when it creates the family). */
+  async stampAllSettings(): Promise<void> {
+    this.settingsClock = stampAll(this.settings, this.env.now().toISOString());
+    await this.repo.putMeta('settingsClock', this.settingsClock);
+  }
+
+  async addPending(ids: string[]): Promise<void> {
+    ids.forEach((id) => this.pending.add(id));
+    await this.repo.putMeta('pending', [...this.pending]);
+  }
+  async clearPending(ids: string[]): Promise<void> {
+    ids.forEach((id) => this.pending.delete(id));
+    await this.repo.putMeta('pending', [...this.pending]);
+  }
+  pendingEvents(limit: number): ReviewEvent[] {
+    const out: ReviewEvent[] = [];
+    for (const e of this.events) {
+      if (out.length >= limit) break;
+      if (this.pending.has(e.id)) out.push(e);
+    }
+    return out;
+  }
+
+  /** Merge what the sync server sent. Events are only added, never removed. */
+  async applyRemote(r: Pick<SyncResponse, 'events' | 'settings' | 'settingsClock' | 'decks'>): Promise<void> {
+    let dirty = false;
+    const fresh = r.events.filter((e) => !this.eventIds.has(e.id));
+    if (fresh.length) {
+      await this.repo.appendEvents(fresh);
+      for (const e of fresh) {
+        this.events.push(e);
+        this.eventIds.add(e.id);
+      }
+      dirty = true;
+    }
+    for (const d of mergeDecks(this.decks, r.decks)) {
+      const have = this.decks.find((x) => x.deckId === d.deckId);
+      if (have !== d) {
+        await this.repo.putDeck(d);
+        this.decks = [...this.decks.filter((x) => x.deckId !== d.deckId), d];
+        dirty = true;
+      }
+    }
+    if (r.settings) {
+      const remote = { ...defaultSettings(), ...r.settings };
+      const m = mergeSettings(this.settings, this.settingsClock, remote, r.settingsClock);
+      if (JSON.stringify(m.settings) !== JSON.stringify(this.settings) || JSON.stringify(m.clock) !== JSON.stringify(this.settingsClock)) {
+        this.settingsClock = m.clock;
+        await this.repo.putMeta('settingsClock', m.clock);
+        await this.saveSettings(m.settings, false);
+        dirty = true;
+      }
+    }
+    // A deck that arrived without its settings entry gets the defaults (not stamped).
+    for (const d of this.decks)
+      if (!this.settings.decks[d.deckId]) await this.saveSettings(settingsAfterImport(this.settings, d), false);
+    if (!dirty) return;
+    this.rebuild();
+    const unlocked = await this.refreshUnlocks();
+    this.emit();
+    if (unlocked) this.onLocalChange?.();
   }
 
   // ---- Study ---------------------------------------------------------
@@ -142,29 +237,27 @@ export class Controller {
       deviceId: this.deviceId,
       id: this.env.uuid(),
     });
-    await this.repo.appendEvents([event]);
-    this.events.push(event);
-    applyEvent(this.states, event, makeScheduler(this.settings));
-    this.emit();
+    await this.appendLocal([event]);
+    applyEvent(this.states, event, makeScheduler(this.settings), this.settings.dayStartHour);
+    this.changed();
     return { attempt, event };
   }
 
   async endSession(): Promise<void> {
     this.session = null;
     await this.refreshUnlocks();
-    this.emit();
+    this.changed();
   }
 
   // ---- Parent controls ---------------------------------------------
 
   async updateSettings(patch: Partial<Settings>): Promise<void> {
     const old = this.settings;
-    this.settings = { ...old, ...patch };
-    await this.repo.putSettings(this.settings);
-    if (old.requestRetention !== this.settings.requestRetention || old.maximumInterval !== this.settings.maximumInterval)
+    await this.saveSettings({ ...old, ...patch });
+    if (old.requestRetention !== this.settings.requestRetention || old.maximumInterval !== this.settings.maximumInterval || old.dayStartHour !== this.settings.dayStartHour)
       this.states = replay(this.events, this.settings);
     if (patch.deckOrder) this.rebuild();
-    this.emit();
+    this.changed();
   }
 
   async toggleSuspendCard(cardId: string): Promise<void> {
@@ -193,15 +286,13 @@ export class Controller {
     const evs: ReviewEvent[] = cardIds
       .filter((id) => this.states.has(id))
       .map((cardId) => ({ kind: 'reset', id: this.env.uuid(), cardId, ts, deviceId: this.deviceId }));
-    await this.repo.appendEvents(evs);
-    this.events.push(...evs);
+    await this.appendLocal(evs);
     this.states = replay(this.events, this.settings);
     if (relock) {
-      this.settings = { ...this.settings, unlockedFamilies: [] };
+      await this.saveSettings({ ...this.settings, unlockedFamilies: [] });
       await this.refreshUnlocks();
-      await this.repo.putSettings(this.settings);
     }
-    this.emit();
+    this.changed();
   }
 
   async resetAll(): Promise<void> {
@@ -214,10 +305,11 @@ export class Controller {
   // ---- Decks and backup ----------------------------------------------
 
   async importDeck(raw: unknown): Promise<DeckFile> {
-    const deck = validateDeck(raw);
+    const deck = { ...validateDeck(raw), updatedAt: this.env.now().toISOString() };
     await this.saveDeck(deck);
+    this.rebuild();
     await this.refreshUnlocks();
-    this.emit();
+    this.changed();
     return deck;
   }
 
@@ -229,14 +321,23 @@ export class Controller {
     await this.updateSettings({ lastBackupAt: this.env.now().toISOString() });
   }
 
+  /**
+   * Restore a backup. Without sync this replaces everything. With sync on,
+   * the restored data is merged into the family's on the next sync (events
+   * are a union; the backup's settings win because they are stamped now).
+   */
   async restore(raw: unknown): Promise<void> {
     const b = parseBackup(raw);
     await this.repo.replaceAll(b.decks, b.settings, b.events);
     this.settings = b.settings;
+    this.settingsClock = stampAll(b.settings, this.env.now().toISOString());
+    await this.repo.putMeta('settingsClock', this.settingsClock);
     this.decks = b.decks;
     this.events = await this.repo.getEvents();
+    this.eventIds = new Set(this.events.map((e) => e.id));
+    if (this.trackPending) await this.addPending(this.events.map((e) => e.id));
     this.session = null;
     this.rebuild();
-    this.emit();
+    this.changed();
   }
 }

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Controller } from '../app/controller';
 import { isIOS, isStandalone, sw } from '../app/platform';
+import type { SyncClient } from '../app/sync';
+import { formatFamilyKey, parseFamilyKey } from '../core/sync';
+import { JoinForm, useSync } from './SyncPanel';
 import { HoldButton } from './HoldButton';
 import { Parent } from './Parent';
 import { Study } from './Study';
@@ -21,25 +24,58 @@ export function useController(c: Controller): number {
   return v;
 }
 
-export function backupOverdue(c: Controller, now = new Date()): boolean {
+export function backupOverdue(c: Controller, s: SyncClient, now = new Date()): boolean {
   const reviews = c.events.length;
   if (!reviews) return false;
+  // A recent successful sync means the server holds a copy.
+  const synced = s.status.lastSyncAt ? Date.parse(s.status.lastSyncAt) : null;
+  if (s.status.enabled && synced !== null && now.getTime() - synced < BACKUP_REMINDER_DAYS * 86_400_000) return false;
   const last = c.settings.lastBackupAt ? Date.parse(c.settings.lastBackupAt) : null;
   if (last === null) return c.events.some((e) => now.getTime() - Date.parse(e.ts) > BACKUP_REMINDER_DAYS * 86_400_000) || reviews > 200;
   return now.getTime() - last > BACKUP_REMINDER_DAYS * 86_400_000;
 }
 
-type View = 'home' | 'study' | 'done' | 'parent';
+type View = 'home' | 'study' | 'done' | 'parent' | 'join';
 
-export function App({ c }: { c: Controller }) {
+/** A family key passed in the URL (#join=…), if any. */
+function joinKeyFromUrl(): string | null {
+  return location.hash.includes('join=') ? parseFamilyKey(location.hash) : null;
+}
+
+export function App({ c, s }: { c: Controller; s: SyncClient }) {
   useController(c);
-  const [view, setView] = useState<View>('home');
+  useSync(s);
+  const urlKey = joinKeyFromUrl();
+  const [view, setView] = useState<View>(() =>
+    urlKey && !s.status.enabled && (isStandalone() || !isIOS()) ? 'join' : s.role === 'parent' ? 'parent' : 'home',
+  );
   const [lastCount, setLastCount] = useState(0);
   const [installDismissed, setInstallDismissed] = useState(false);
 
-  if (view === 'parent') return <Parent c={c} onClose={() => setView('home')} />;
+  if (view === 'parent') return <Parent c={c} s={s} onClose={() => setView('home')} />;
 
-  if (isIOS() && !isStandalone() && !installDismissed) return <InstallHint onContinue={() => setInstallDismissed(true)} />;
+  if (isIOS() && !isStandalone() && !installDismissed)
+    return <InstallHint joinKey={urlKey} onContinue={() => setInstallDismissed(true)} />;
+
+  if (view === 'join')
+    return (
+      <div class="parent">
+        <h1>Join a family</h1>
+        <p>Paste the link or code from the device that already has sync turned on (Grown-ups → Sync between devices → Add a device).</p>
+        <JoinForm
+          s={s}
+          initial={urlKey ?? ''}
+          onDone={(role) => {
+            history.replaceState(null, '', location.pathname);
+            setView(role === 'parent' ? 'parent' : 'home');
+          }}
+          onCancel={() => {
+            history.replaceState(null, '', location.pathname);
+            setView('home');
+          }}
+        />
+      </div>
+    );
 
   if (view === 'study' && c.session)
     return (
@@ -57,7 +93,7 @@ export function App({ c }: { c: Controller }) {
       />
     );
 
-  const gate = <HoldButton onHold={() => setView('parent')} dot={backupOverdue(c) || sw.updateAvailable} />;
+  const gate = <HoldButton onHold={() => setView('parent')} dot={backupOverdue(c, s) || sw.updateAvailable} />;
 
   if (view === 'done')
     return (
@@ -111,12 +147,53 @@ export function App({ c }: { c: Controller }) {
             <p class="sub">See you tomorrow!</p>
           </>
         )}
+        {c.events.length === 0 && !s.status.enabled && (
+          <button type="button" class="link-btn" onClick={() => setView('join')} data-testid="home-join">
+            Already use this on another device? Join a family
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-function InstallHint({ onContinue }: { onContinue: () => void }) {
+function InstallHint({ joinKey, onContinue }: { joinKey: string | null; onContinue: () => void }) {
+  const [copied, setCopied] = useState(false);
+  if (joinKey)
+    return (
+      <div class="screen">
+        <div class="install" data-testid="install-hint">
+          <h1 class="title" style={{ fontSize: '26px', textAlign: 'center' }}>
+            Join a family on this device
+          </h1>
+          <p>Safari and the home-screen app keep separate data, so join from inside the app:</p>
+          <ol>
+            <li>
+              Copy the family code:
+              <div class="code" data-testid="install-code">
+                {formatFamilyKey(joinKey)}
+              </div>
+              <button
+                type="button"
+                class="btn"
+                onClick={async () => {
+                  await navigator.clipboard?.writeText(formatFamilyKey(joinKey)).then(() => setCopied(true), () => undefined);
+                }}
+              >
+                {copied ? 'Copied ✓' : 'Copy code'}
+              </button>
+            </li>
+            <li>
+              Tap <b>Share</b> <span aria-hidden="true">(□↑)</span>, then <b>Add to Home Screen</b>.
+            </li>
+            <li>
+              Open <b>Facts</b> from the home screen, tap <b>Join a family</b> and paste the code.
+            </li>
+          </ol>
+          <p class="muted small">If the app is already installed, just open it and join there (Grown-ups → Sync between devices).</p>
+        </div>
+      </div>
+    );
   return (
     <div class="screen">
       <div class="install" data-testid="install-hint">

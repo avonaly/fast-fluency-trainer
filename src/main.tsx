@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { Controller } from './app/controller';
 import { APP_VERSION, ensurePersistence, registerServiceWorker } from './app/platform';
+import { SyncClient } from './app/sync';
 import { IdbRepo } from './storage/idb';
 import { App } from './ui/App';
 import './ui/styles.css';
@@ -20,10 +21,15 @@ async function main() {
     const repo = await IdbRepo.open();
     const c = new Controller(repo, { now: () => new Date(), uuid, appVersion: APP_VERSION });
     await c.init();
-    render(<App c={c} />, root);
+    const s = new SyncClient(c, repo, { apiBase: import.meta.env.VITE_API_BASE ?? `${import.meta.env.BASE_URL}api/` });
+    await s.load();
+    s.attachBrowserTriggers();
+    render(<App c={c} s={s} />, root);
+    void s.syncNow();
     void ensurePersistence();
     void registerServiceWorker(() => !c.session);
-    (window as unknown as { __app: Controller }).__app = c; // handy for debugging in Web Inspector
+    (window as unknown as { __app: Controller; __sync: SyncClient }).__app = c;
+    (window as unknown as { __sync: SyncClient }).__sync = s; // handy for debugging in Web Inspector
   } catch (e) {
     root.textContent = `Could not start: ${(e as Error).message}`;
     throw e;

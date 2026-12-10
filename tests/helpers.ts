@@ -32,7 +32,7 @@ export function uuidGen(prefix = 'e'): () => string {
 
 export async function makeController(clock: FakeClock, rng = seeded(1), dbName?: string) {
   const repo = await IdbRepo.open(dbName ?? `test-${++counter}-${Math.random()}`);
-  const c = new Controller(repo, { now: clock.now, uuid: uuidGen(), rng, appVersion: 'test' });
+  const c = new Controller(repo, { now: clock.now, uuid: uuidGen(`d${counter}`), rng, appVersion: 'test' });
   await c.init();
   return { c, repo };
 }

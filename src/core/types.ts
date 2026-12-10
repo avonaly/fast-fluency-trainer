@@ -26,6 +26,8 @@ export interface DeckFile {
   cards: DeckCard[];
   /** Optional display names for families (parent view only). */
   familyNames?: Record<string, string>;
+  /** Set when a deck is imported on a device; breaks ties between equal versions in sync. */
+  updatedAt?: string;
 }
 
 /** A card with its deck attached, as used at runtime. */

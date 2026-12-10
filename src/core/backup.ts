@@ -34,7 +34,7 @@ export function makeBackup(
 
 export class BackupError extends Error {}
 
-function validEvent(e: unknown): e is ReviewEvent {
+export function validEvent(e: unknown): e is ReviewEvent {
   if (!e || typeof e !== 'object') return false;
   const x = e as Record<string, unknown>;
   if (typeof x.id !== 'string' || typeof x.cardId !== 'string' || typeof x.ts !== 'string') return false;

@@ -4,3 +4,6 @@ dev-dist
 test-results
 *.log
 .DS_Store
+worker/.wrangler
+.wrangler
+*.sqlite

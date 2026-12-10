@@ -36,6 +36,7 @@ export function validateDeck(raw: unknown): DeckFile {
   });
   const out: DeckFile = { deckId: d.deckId, name: d.name, version: d.version, cards };
   if (d.familyNames && typeof d.familyNames === 'object') out.familyNames = d.familyNames as Record<string, string>;
+  if (typeof d.updatedAt === 'string') out.updatedAt = d.updatedAt;
   return out;
 }
 

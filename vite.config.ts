@@ -11,6 +11,8 @@ const base = process.env.BASE_PATH ?? '/';
 
 export default defineConfig({
   base,
+  // `npm run dev` talks to the local sync server (`npm run serve`).
+  server: { proxy: { '/api': 'http://localhost:8787' } },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
@@ -40,6 +42,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: `${base}index.html`,
+        navigateFallbackDenylist: [/\/api\//],
         cleanupOutdatedCaches: true,
       },
     }),

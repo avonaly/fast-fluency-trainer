@@ -1,6 +1,6 @@
 # Number Facts: a fact-fluency trainer
 
-A small, local-first PWA that drills a child on arithmetic facts (times tables 2–12, addition and subtraction to 20) with spaced repetition (FSRS), typed answers on a big number pad and a parent view. It has no accounts and no server, and it works offline.
+A small, local-first PWA that drills a child on arithmetic facts (times tables 2–12, addition and subtraction to 20) with spaced repetition (FSRS), typed answers on a big number pad and a parent view. It works offline. An optional sync server (a Cloudflare Worker) keeps a copy so several devices, such as the child's iPad and a parent's phone, share the same progress. There are no accounts.
 
 ## Using it on an iPhone or iPad
 
@@ -13,6 +13,13 @@ A small, local-first PWA that drills a child on arithmetic facts (times tables 2
 **Backups:** in the parent view, tap *Export backup* and choose *Save to Files* (or AirDrop it to a laptop). iOS storage for home-screen apps is durable in practice but still best-effort, so the parent view reminds you after 14 days without a backup. *Import backup or deck…* restores a backup (it replaces everything) or adds or updates a deck.
 
 **Updates:** a new version downloads in the background. If it arrives within a few seconds of launch it applies straight away. Otherwise the parent view shows *Update available* with an *Update now* button. The version and build time are shown under *This device*.
+
+**Sync between devices (optional):** in the parent view, open *Sync between devices* and tap *Turn on sync*. Then tap *Add a device…* to see a link, a QR code and a code. On the other device, install the app first, open it, choose *Join a family* (on the home screen of a fresh install, or in the parent view) and paste the link or type the code. You can choose whether the device is the child's (for practising) or a parent's, which opens straight on the progress view. A QR code or link opens in Safari, whose storage is separate from the home-screen app, so Safari shows the code to copy and the install steps instead of joining there.
+
+- Each device keeps working offline. Answers queue up and are sent when the device is back online, and devices also sync at launch, when the app comes to the front, after each session and a few seconds after each answer. A parent's phone also refreshes every minute while it is open.
+- If two devices change different settings, both changes are kept. If they change the same setting, the later change wins. If the child practises the same fact on two devices on the same day, only the earlier answer counts for scheduling.
+- Anyone with the family link can see and change the progress, so share it only between your own devices. *Delete server copy* erases the family's data from the server, and each device keeps its own copy.
+- With sync on and working, the 14-day backup reminder is not shown. Exporting a backup is still possible.
 
 **Reminders:** the app sends no notifications. Use an iOS Reminder or alarm for the daily session.
 
@@ -54,23 +61,44 @@ npm install
 npm run dev         # local dev server (no service worker)
 npm test            # unit tests (Vitest, fake clock, fake IndexedDB, run in a DST time zone)
 npm run build       # type-check + production build into dist/
-npm run e2e         # Playwright browser test against the built app (mobile viewport)
+npm run e2e         # Playwright browser test against the built app (mobile viewport), incl. two-device sync
+npm run serve       # dist/ + the sync API on http://localhost:8787 (Node + SQLite stand-in for the Worker)
 ```
+
+For the dev server to sync, run `npm run serve` alongside `npm run dev`. Vite proxies `/api` to it.
 
 Layout:
 
 - `src/core/`: framework-free logic, including the FSRS wrapper and log replay (`scheduler.ts`), rating (`rating.ts`), session planning (`plan.ts`), the in-session queue (`session.ts`), unlocks, decks, stats, backup format and the 4 a.m. day maths. It has no DOM or storage code, and the clock is injected.
 - `src/storage/`: the `Repo` interface and its IndexedDB implementation (`idb`).
-- `src/app/`: the controller (glue between core and storage) and the iOS and service-worker specifics.
+- `src/app/`: the controller (glue between core and storage), the sync client (`sync.ts`), and the iOS and service-worker specifics.
+- `worker/`: the sync server. `src/handler.ts` is the API as a plain `Request → Response` function over a D1-shaped database, so the same code runs in the Worker (`src/index.ts`), in the tests and in the local server (`dev/`, Node's built-in SQLite). The schema is in `migrations/`.
 - `src/ui/`: Preact components.
 
 **Data model:** the review log is append-only and is the source of truth. Card state is rebuilt by replaying it through FSRS at every launch (about 0.2 s for a heavy year of use). Only the first answer to a card in a scheduling day updates FSRS. Same-day re-tries after a miss are logged (`graded: false`) for statistics but don't touch the schedule. *Reset progress* appends `reset` events instead of deleting anything.
 
-**Sync later:** merge two devices' logs as a set union of events by `id` (`mergeEvents` in `src/core/backup.ts`), then replay. A `Repo` implementation that also pushes and pulls events to a tiny backend would be the only change needed.
+**Sync:** the merge rules are in `src/core/sync.ts` and are shared by the app and the server.
+- Events are a set union by `id`.
+- Settings are last-writer-wins per field, using per-field timestamps.
+- Decks are last-writer-wins per deck, by version and then `updatedAt`.
+
+The server stores events with an increasing `seq` that clients use as a pull cursor, and it never stores the family key, only its SHA-256.
+
+API: `POST /api/sync` with `Authorization: Bearer <family key>` and body `{cursor, events, settings, settingsClock, decks, create?}` returns `{events (after cursor, paged), cursor, hasMore, settings, settingsClock, decks}`. `DELETE /api/family` erases the family's data.
 
 ## Deploying
 
-The build is a static site in `dist/`, served over HTTPS.
+**With sync (Cloudflare Workers + D1):** one Worker serves both the app and `/api`, so they share an origin. The free plan is plenty for one family.
+
+```sh
+npx wrangler login
+npx wrangler d1 create number-facts     # copy the database_id it prints into worker/wrangler.toml
+npm run deploy                          # build, apply the D1 migration, deploy the Worker
+```
+
+The app is then at `https://number-facts.<your-subdomain>.workers.dev`. A custom domain can be added in the Cloudflare dashboard. To test locally in the real Workers runtime, run `cd worker && npx wrangler d1 migrations apply number-facts --local && npx wrangler dev`.
+
+**Without sync:** the build is a static site in `dist/`, served over HTTPS. *Turn on sync* then reports that the server can't be reached, and everything else works.
 
 - **Cloudflare Pages:** set the build command to `npm run build` and the output directory to `dist`.
 - **GitHub Pages (project site):** build with `BASE_PATH=/<repo-name>/ npm run build` and publish `dist/`. GitHub Pages for a private repository needs a paid plan.

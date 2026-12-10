@@ -14,9 +14,21 @@ const URL = `http://localhost:${PORT}/`;
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
+// The local stand-in for the Cloudflare Worker: dist/ + the sync API over SQLite.
+const server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'worker/dev/server.ts'], {
+  stdio: 'pipe',
+  detached: true, // own process group, so the whole tree can be stopped
+  env: { ...process.env, PORT: String(PORT), NODE_NO_WARNINGS: '1' },
+});
+const stopServer = () => {
+  try {
+    process.kill(-server.pid, 'SIGTERM');
+  } catch {
+    /* already gone */
+  }
+};
 await new Promise((resolve, reject) => {
-  server.stdout.on('data', (d) => String(d).includes(String(PORT)) && resolve());
+  server.stdout.on('data', (d) => String(d).includes('serving') && resolve());
   server.on('exit', (code) => reject(new Error(`preview exited ${code}`)));
   setTimeout(() => reject(new Error('preview did not start')), 20000);
 });
@@ -39,6 +51,34 @@ const solve = (prompt) => {
   const [a, b] = [Number(m[1]), Number(m[3])];
   return m[2] === '×' ? a * b : m[2] === '+' ? a + b : a - b;
 };
+
+async function hold(page) {
+  const box = await page.getByTestId('parent-gate').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(2300);
+  await page.mouse.up();
+  await page.getByTestId('parent').waitFor();
+}
+
+async function answerAll(page, wrongFirst = false) {
+  await page.getByTestId('start').tap();
+  let n = 0;
+  for (let i = 0; i < 20; i++) {
+    const done = page.getByTestId('done');
+    const prompt = page.getByTestId('prompt');
+    await Promise.race([done.waitFor(), prompt.waitFor()]);
+    if (await done.isVisible()) break;
+    await page.waitForFunction(() => document.querySelector('[data-testid="answer"]')?.textContent === '');
+    const ans = solve(await prompt.innerText());
+    await type(page, wrongFirst && n === 0 ? ans + 1 : ans);
+    n++;
+    await page.waitForTimeout(800);
+  }
+  await page.getByTestId('done').waitFor();
+  await page.getByRole('button', { name: 'Finish' }).tap();
+  return n;
+}
 
 async function type(page, n) {
   for (const d of String(n)) await page.locator(`.key[data-key="${d}"]`).tap();
@@ -213,6 +253,93 @@ try {
 
   await ctx.close();
 
+  // ---- Sync between a child's device and a parent's phone ------------
+  console.log('Sync between devices');
+  {
+    const child = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1 });
+    const parent = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1 });
+    const cp = await child.newPage();
+    const pp = await parent.newPage();
+    const errs = [];
+    for (const p of [cp, pp]) p.on('pageerror', (e) => errs.push(e.message));
+    let code = '';
+
+    await step('child practises, then turns on sync', async () => {
+      await cp.goto(URL);
+      assert.equal(await answerAll(cp), 3);
+      await hold(cp);
+      await cp.getByTestId('sync-enable').tap();
+      await cp.getByTestId('family-code').waitFor();
+      await cp.waitForFunction(() => /synced/.test(document.querySelector('[data-testid="sync-status"]')?.textContent ?? ''));
+      code = await cp.getByTestId('family-code').innerText();
+      assert.match(code, /^[a-z2-7]{4}(-[a-z2-7]{1,4}){6}$/);
+    });
+    if (SHOTS) await cp.getByTestId('sync-panel').screenshot({ path: `${SHOTS}/sync-panel.png` });
+
+    await step('a parent’s phone joins with the code and opens on progress', async () => {
+      await pp.goto(URL);
+      await pp.getByTestId('home-join').tap();
+      await pp.getByTestId('join-code').fill(code);
+      await pp.getByTestId('role-parent').check();
+      await pp.getByTestId('join-submit').tap();
+      await pp.getByTestId('parent').waitFor();
+      assert.equal(await pp.locator('[data-testid="grid-mul"] td.s-learning').count(), 3);
+      await pp.reload();
+      await pp.getByTestId('parent').waitFor(); // remembered as a parent device
+    });
+
+    await step('a setting changed on the parent’s phone reaches the child', async () => {
+      const input = pp.getByLabel('New facts per day');
+      await input.fill('4');
+      await input.press('Enter');
+      await input.blur();
+      await pp.waitForFunction(() => window.__app.settings.newPerDay === 4);
+      await pp.getByTestId('sync-now').tap();
+      await pp.waitForFunction(() => window.__sync.status.pending === 0 && !window.__sync.status.syncing);
+      await cp.getByTestId('sync-now').tap();
+      await cp.waitForFunction(() => window.__app.settings.newPerDay === 4);
+    });
+
+    await step('child practises offline; answers reach the parent once back online', async () => {
+      await cp.getByTestId('close-parent').tap();
+      await child.setOffline(true);
+      assert.equal(await answerAll(cp), 1); // the 4th new fact of the day
+      await cp.evaluate(() => window.__sync.syncNow());
+      assert.ok((await cp.evaluate(() => window.__sync.status.pending)) > 0);
+      await child.setOffline(false);
+      await cp.evaluate(() => window.__sync.syncNow());
+      await cp.waitForFunction(() => window.__sync.status.pending === 0);
+      await pp.getByTestId('sync-now').tap();
+      await pp.waitForFunction(() => window.__app.events.length === 4);
+      assert.equal(await pp.locator('[data-testid="grid-mul"] td.s-learning').count(), 4);
+    });
+    if (SHOTS) await pp.screenshot({ path: `${SHOTS}/parent-device.png` });
+
+    await step('a mistyped code is refused clearly', async () => {
+      const other = await browser.newContext({ ...devices['Pixel 7'] });
+      const op = await other.newPage();
+      await op.goto(URL);
+      await op.getByTestId('home-join').tap();
+      await op.getByTestId('join-code').fill('aaaa-bbbb-cccc-dddd-eeee-ffff-gg');
+      await op.getByTestId('join-submit').tap();
+      await op.getByText(/No family with that code/).waitFor();
+      await other.close();
+    });
+
+    await step('the join link opened in a Safari tab shows the code and install steps', async () => {
+      const ios = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
+      const ip = await ios.newPage();
+      await ip.goto(`${URL}#join=${code.replace(/-/g, '')}`);
+      assert.equal(await ip.getByTestId('install-code').innerText(), code);
+      if (SHOTS) await ip.screenshot({ path: `${SHOTS}/join-safari.png` });
+      await ios.close();
+    });
+
+    await step('no page errors on either device', async () => assert.deepEqual(errs, []));
+    await child.close();
+    await parent.close();
+  }
+
   // ---- Small-phone study layout ---------------------------------------
   console.log('Small phone study layout');
   {
@@ -239,7 +366,7 @@ try {
   failed = true;
 } finally {
   await browser.close();
-  server.kill();
+  stopServer();
 }
 console.log(failed ? '\nE2E FAILED' : '\nE2E PASSED');
 process.exit(failed ? 1 : 0);

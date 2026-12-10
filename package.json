@@ -9,11 +9,14 @@
     "preview": "vite preview --port 4173 --strictPort",
     "test": "TZ=America/New_York vitest run",
     "e2e": "node e2e/run.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "serve": "tsx worker/dev/server.ts",
+    "deploy": "npm run build && cd worker && wrangler d1 migrations apply number-facts --remote && wrangler deploy"
   },
   "dependencies": {
     "idb": "^8.0.4",
     "preact": "^11.3.0",
+    "qrcode-generator": "^2.0.4",
     "ts-fsrs": "^5.4.2"
   },
   "devDependencies": {
@@ -21,9 +24,11 @@
     "@types/node": "^26.6.11",
     "fake-indexeddb": "^6.2.9",
     "playwright": "^1.63.0",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
   }
 }
