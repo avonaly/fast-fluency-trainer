@@ -1,0 +1,18 @@
+# Cloudflare Worker: serves the built app (dist/) and the sync API (/api/*).
+# Deployed by Cloudflare Workers Builds on every push to the production
+# branch (see README, "Deploying"). The dashboard Worker name must match `name`.
+name = "number-facts"
+main = "worker/src/index.ts"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "number-facts"
+database_id = "8ac4cee1-5d71-42fd-a830-304550450dc7"
+migrations_dir = "worker/migrations"

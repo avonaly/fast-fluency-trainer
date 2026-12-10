@@ -72,7 +72,7 @@ Layout:
 - `src/core/`: framework-free logic, including the FSRS wrapper and log replay (`scheduler.ts`), rating (`rating.ts`), session planning (`plan.ts`), the in-session queue (`session.ts`), unlocks, decks, stats, backup format and the 4 a.m. day maths. It has no DOM or storage code, and the clock is injected.
 - `src/storage/`: the `Repo` interface and its IndexedDB implementation (`idb`).
 - `src/app/`: the controller (glue between core and storage), the sync client (`sync.ts`), and the iOS and service-worker specifics.
-- `worker/`: the sync server. `src/handler.ts` is the API as a plain `Request → Response` function over a D1-shaped database, so the same code runs in the Worker (`src/index.ts`), in the tests and in the local server (`dev/`, Node's built-in SQLite). The schema is in `migrations/`.
+- `worker/`: the sync server (its Wrangler config is `wrangler.toml` at the repo root). `src/handler.ts` is the API as a plain `Request → Response` function over a D1-shaped database, so the same code runs in the Worker (`src/index.ts`), in the tests and in the local server (`dev/`, Node's built-in SQLite). The schema is in `migrations/`.
 - `src/ui/`: Preact components.
 
 **Data model:** the review log is append-only and is the source of truth. Card state is rebuilt by replaying it through FSRS at every launch (about 0.2 s for a heavy year of use). Only the first answer to a card in a scheduling day updates FSRS. Same-day re-tries after a miss are logged (`graded: false`) for statistics but don't touch the schedule. *Reset progress* appends `reset` events instead of deleting anything.
@@ -88,15 +88,29 @@ API: `POST /api/sync` with `Authorization: Bearer <family key>` and body `{curso
 
 ## Deploying
 
-**With sync (Cloudflare Workers + D1):** one Worker serves both the app and `/api`, so they share an origin. The free plan is plenty for one family.
+**With sync (Cloudflare Workers + D1):** one Worker serves both the app and `/api`, so they share an origin. The free plan is plenty for one family. `wrangler.toml` at the repo root holds the Worker name (`number-facts`) and the D1 binding.
+
+*Automatic deploys from GitHub (Workers Builds).* Set this up once in the Cloudflare dashboard:
+
+1. Workers & Pages → *Create application* → *Import a repository* (GitHub), and pick this repository. If the Worker already exists, use *Settings → Builds → Connect* instead.
+2. Settings:
+   - **Worker / project name:** `number-facts`. It must match `name` in `wrangler.toml`, or the build fails.
+   - **Production branch:** `main`.
+   - **Build command:** `npm run build:ci`. This runs the unit tests, so a failing test stops the deploy, and then builds the app.
+   - **Deploy command:** `npx wrangler deploy` (the default).
+   - **Root directory:** leave it empty (the repository root).
+3. Save and deploy. After that, every push to `main` builds and deploys. Node is pinned to 22 by `.node-version`.
+
+*Database migrations are run by hand*, because the token Workers Builds creates can't edit D1. Run this once now, and again whenever a file is added to `worker/migrations/`:
 
 ```sh
 npx wrangler login
-npx wrangler d1 create number-facts     # copy the database_id it prints into worker/wrangler.toml
-npm run deploy                          # build, apply the D1 migration, deploy the Worker
+npm run db:migrate      # wrangler d1 migrations apply number-facts --remote
 ```
 
-The app is then at `https://number-facts.<your-subdomain>.workers.dev`. A custom domain can be added in the Cloudflare dashboard. To test locally in the real Workers runtime, run `cd worker && npx wrangler d1 migrations apply number-facts --local && npx wrangler dev`.
+*Manual deploy* (without GitHub): `npm run build && npm run db:migrate && npm run deploy`.
+
+The app is then at `https://number-facts.<your-subdomain>.workers.dev`. A custom domain can be added under the Worker's *Settings → Domains & Routes*. To test locally in the real Workers runtime, run `npx wrangler d1 migrations apply number-facts --local && npx wrangler dev`.
 
 **Without sync:** the build is a static site in `dist/`, served over HTTPS. *Turn on sync* then reports that the server can't be reached, and everything else works.
 
