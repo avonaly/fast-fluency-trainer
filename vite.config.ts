@@ -1,0 +1,47 @@
+import { readFileSync } from 'node:fs';
+import { defineConfig } from 'vite';
+import preact from '@preact/preset-vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+
+// BASE_PATH lets the same build run at a sub-path, e.g. GitHub Pages
+// project sites: BASE_PATH=/fast-fluency-trainer/ npm run build
+const base = process.env.BASE_PATH ?? '/';
+
+export default defineConfig({
+  base,
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
+  plugins: [
+    preact(),
+    VitePWA({
+      registerType: 'prompt',
+      injectRegister: false,
+      includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
+      manifest: {
+        name: 'Number Facts',
+        short_name: 'Facts',
+        description: 'Short daily practice of times tables and number facts.',
+        display: 'standalone',
+        orientation: 'portrait',
+        start_url: base,
+        scope: base,
+        background_color: '#fbf6ee',
+        theme_color: '#fbf6ee',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        navigateFallback: `${base}index.html`,
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
+});

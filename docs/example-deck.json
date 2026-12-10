@@ -1,0 +1,15 @@
+{
+  "deckId": "squares",
+  "name": "Square numbers",
+  "version": 1,
+  "familyNames": { "sq-small": "Squares to 25", "sq-big": "Squares to 144" },
+  "cards": [
+    { "id": "sq-1", "prompt": "1 × 1", "answer": 1, "family": "sq-small", "order": 1 },
+    { "id": "sq-2", "prompt": "2 × 2", "answer": 4, "family": "sq-small", "order": 2 },
+    { "id": "sq-3", "prompt": "3 × 3", "answer": 9, "family": "sq-small", "order": 3 },
+    { "id": "sq-4", "prompt": "4 × 4", "answer": 16, "family": "sq-small", "order": 4 },
+    { "id": "sq-5", "prompt": "5 × 5", "answer": 25, "family": "sq-small", "order": 5 },
+    { "id": "sq-11", "prompt": "11 × 11", "answer": 121, "family": "sq-big", "order": 11 },
+    { "id": "sq-12", "prompt": "12 × 12", "answer": 144, "family": "sq-big", "order": 12 }
+  ]
+}

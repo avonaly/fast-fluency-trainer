@@ -1,0 +1,422 @@
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import type { Controller } from '../app/controller';
+import { APP_VERSION, BUILD_TIME, ensurePersistence, isIOS, isStandalone, sw, type PersistInfo } from '../app/platform';
+import { familyOrder } from '../core/deck';
+import { dueCards } from '../core/plan';
+import { cardStats, counts, learnState, type CardStats, type LearnState } from '../core/stats';
+import { familyProgress } from '../core/unlock';
+import type { Card, DeckFile, DeckSettings } from '../core/types';
+import { backupOverdue, useController } from './App';
+
+const fmtDate = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'never';
+const fmtSec = (ms: number | null) => (ms === null ? '–' : `${(ms / 1000).toFixed(1)} s`);
+const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`);
+
+export function Parent({ c, onClose }: { c: Controller; onClose: () => void }) {
+  useController(c);
+  const [persist, setPersist] = useState<PersistInfo | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const now = new Date();
+
+  useEffect(() => {
+    void ensurePersistence().then(setPersist);
+  }, []);
+
+  const stats = useMemo(() => cardStats(c.events), [c.events.length]);
+  const n = counts(c.cards, c.states, c.events, c.settings, now);
+  const due = new Set(dueCards(c.cards, c.states, c.settings, now).map((x) => x.id));
+  const overdue = backupOverdue(c, now);
+
+  const flash = (m: string) => {
+    setMsg(m);
+    window.setTimeout(() => setMsg(null), 4000);
+  };
+
+  return (
+    <div class="parent" data-testid="parent">
+      <div class="head">
+        <h1>Grown-ups</h1>
+        <button type="button" class="btn primary" onClick={onClose} data-testid="close-parent">
+          Back to practice
+        </button>
+      </div>
+
+      {msg && <div class="panel">{msg}</div>}
+      {sw.updateAvailable && (
+        <div class="panel warn">
+          A new version of the app is available.{' '}
+          <button type="button" class="btn primary" onClick={() => void sw.apply()}>
+            Update now
+          </button>
+        </div>
+      )}
+      {overdue && (
+        <div class="panel warn" data-testid="backup-reminder">
+          No backup for {c.settings.lastBackupAt ? 'over 14 days' : 'this device yet'}. iOS storage is best-effort: export a backup below and keep it in Files or iCloud Drive.
+        </div>
+      )}
+      {isIOS() && !isStandalone() && (
+        <div class="panel warn">You are in a Safari tab. Progress here is separate from the home-screen app.</div>
+      )}
+
+      <h2>Today</h2>
+      <div class="stats">
+        <Stat n={n.dueToday} l="due today" />
+        <Stat n={n.reviewsToday} l="answers today" />
+        <Stat n={n.reviewsThisWeek} l="answers, last 7 days" />
+        <Stat n={n.new} l="new (not seen)" />
+        <Stat n={n.learning} l="learning (< 7 days)" />
+        <Stat n={n.review} l="learned (≥ 7 days)" />
+      </div>
+
+      <h2>Progress</h2>
+      <div class="legend">
+        {(['locked', 'new', 'learning', 'learned', 'mastered', 'suspended'] as LearnState[]).map((s) => (
+          <span key={s}>
+            <i class={`s-${s}`} />
+            {s === 'learning' ? 'learning (<7 d)' : s === 'learned' ? 'learned (≥7 d)' : s === 'mastered' ? 'mastered (≥30 d)' : s}
+          </span>
+        ))}
+        <span>
+          <i class="s-new s-due" />
+          due today
+        </span>
+      </div>
+      {c.decks.map((d) => (
+        <DeckProgress key={d.deckId} c={c} deck={d} stats={stats} due={due} />
+      ))}
+
+      <h2>Settings</h2>
+      <div class="panel">
+        <NumField label="New facts per day" value={c.settings.newPerDay} min={0} max={20} onSet={(v) => c.updateSettings({ newPerDay: v })} />
+        <NumField label="Max cards per session" value={c.settings.maxReviewsPerSession} min={5} max={200} onSet={(v) => c.updateSettings({ maxReviewsPerSession: v })} />
+        <NumField label="Max minutes per session" value={c.settings.maxMinutesPerSession} min={1} max={60} onSet={(v) => c.updateSettings({ maxMinutesPerSession: v })} />
+        <NumField
+          label="Target retention (%)"
+          value={Math.round(c.settings.requestRetention * 100)}
+          min={70}
+          max={97}
+          onSet={(v) => c.updateSettings({ requestRetention: v / 100 })}
+        />
+      </div>
+      {c.decks.map((d, i) => (
+        <DeckSettingsPanel key={d.deckId} c={c} deck={d} first={i === 0} />
+      ))}
+
+      <h2>Backup and decks</h2>
+      <div class="panel">
+        <div class="field">
+          <span>Last backed up</span>
+          <b data-testid="last-backup">{fmtDate(c.settings.lastBackupAt)}</b>
+        </div>
+        <div class="btns" style={{ marginTop: '8px' }}>
+          <button type="button" class="btn primary" data-testid="export" onClick={() => void exportBackup(c, flash)}>
+            Export backup
+          </button>
+          <label class="btn">
+            Import backup or deck…
+            <input
+              type="file"
+              accept="application/json,.json"
+              style={{ display: 'none' }}
+              data-testid="import"
+              onChange={(e) => {
+                const f = (e.target as HTMLInputElement).files?.[0];
+                (e.target as HTMLInputElement).value = '';
+                if (f) void importFile(c, f, flash);
+              }}
+            />
+          </label>
+        </div>
+        <p class="muted small">
+          A backup holds decks, settings and every answer. On iPhone, Export opens the share sheet: choose “Save to Files”. Importing a deck file adds it or updates it in place, keeping progress on unchanged card ids.
+        </p>
+      </div>
+
+      <h2>This device</h2>
+      <div class="panel">
+        <div class="field">
+          <span>Persistent storage</span>
+          <b data-testid="persist">
+            {!persist ? '…' : !persist.supported ? 'not supported' : persist.persisted ? 'granted' : 'not granted (best-effort)'}
+          </b>
+        </div>
+        {persist?.usage !== undefined && (
+          <div class="field">
+            <span>Storage used</span>
+            <span>{(persist.usage / 1024).toFixed(0)} KB</span>
+          </div>
+        )}
+        <div class="field">
+          <span>Running as</span>
+          <span>{isStandalone() ? 'home-screen app' : 'browser tab'}</span>
+        </div>
+        <div class="field">
+          <span>App version</span>
+          <span data-testid="version">
+            {APP_VERSION} <span class="muted small">({BUILD_TIME.slice(0, 16).replace('T', ' ')})</span>
+          </span>
+        </div>
+        <div class="field">
+          <span>Offline</span>
+          <span>{sw.registered ? (sw.offlineReady || navigator.serviceWorker?.controller ? 'ready' : 'installing…') : 'not available'}</span>
+        </div>
+        <div class="field">
+          <span>Answers logged</span>
+          <span>{c.events.filter((e) => e.kind === 'review').length}</span>
+        </div>
+      </div>
+
+      <h2>Reset</h2>
+      <div class="panel">
+        <p class="muted small">Puts every fact back to new and re-locks the later families. The answer history is kept (reset is recorded, not deleted). Export a backup first.</p>
+        <button
+          type="button"
+          class="btn danger"
+          onClick={async () => {
+            if (!confirm('Reset all progress? Every fact goes back to new.')) return;
+            if (!confirm('Are you sure? This cannot be undone from the app (only by importing a backup).')) return;
+            await c.resetAll();
+            flash('Progress reset.');
+          }}
+        >
+          Reset all progress
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ n, l }: { n: number; l: string }) {
+  return (
+    <div class="stat">
+      <div class="n">{n}</div>
+      <div class="l">{l}</div>
+    </div>
+  );
+}
+
+function NumField({ label, value, min, max, step = 1, onSet }: { label: string; value: number; min: number; max: number; step?: number; onSet: (v: number) => void }) {
+  return (
+    <label class="field">
+      <span>{label}</span>
+      <input
+        type="number"
+        inputMode="decimal"
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        onChange={(e) => {
+          const v = Number((e.target as HTMLInputElement).value);
+          if (Number.isFinite(v)) onSet(Math.min(max, Math.max(min, v)));
+        }}
+      />
+    </label>
+  );
+}
+
+const ID_RE = /^(mul|add|sub)-(\d+)-(\d+)$/;
+const OP_TITLE: Record<string, string> = { mul: 'Multiplication (row × column)', add: 'Addition (row + column)', sub: 'Subtraction (row − column)' };
+
+function DeckProgress({ c, deck, stats, due }: { c: Controller; deck: DeckFile; stats: Map<string, CardStats>; due: Set<string> }) {
+  const [sel, setSel] = useState<string | null>(null);
+  const cards = c.cards.filter((x) => x.deckId === deck.deckId);
+  const byOp = new Map<string, Card[]>();
+  const other: Card[] = [];
+  for (const card of cards) {
+    const m = ID_RE.exec(card.id);
+    if (!m) other.push(card);
+    else {
+      if (!byOp.has(m[1])) byOp.set(m[1], []);
+      byOp.get(m[1])!.push(card);
+    }
+  }
+  const selected = sel ? cards.find((x) => x.id === sel) : null;
+  const cell = (card: Card | undefined) => {
+    if (!card) return <td class="s-none" />;
+    const ls = learnState(card, c.states, c.settings);
+    return (
+      <td
+        key={card.id}
+        class={`cell s-${ls} ${due.has(card.id) ? 's-due' : ''} ${sel === card.id ? 'sel' : ''}`}
+        title={card.prompt}
+        onClick={() => setSel(sel === card.id ? null : card.id)}
+      />
+    );
+  };
+  const fams = familyOrder(cards);
+  const next = fams.find((f) => !c.settings.unlockedFamilies.includes(f));
+  return (
+    <div class="panel">
+      <h3 style={{ marginTop: 0 }}>{deck.name}</h3>
+      {[...byOp.entries()].map(([op, list]) => {
+        const map = new Map(list.map((x) => [`${ID_RE.exec(x.id)![2]}-${ID_RE.exec(x.id)![3]}`, x]));
+        const rows = [...new Set(list.map((x) => Number(ID_RE.exec(x.id)![2])))].sort((a, b) => a - b);
+        const cols = [...new Set(list.map((x) => Number(ID_RE.exec(x.id)![3])))].sort((a, b) => a - b);
+        return (
+          <div key={op}>
+            <div class="muted small">{OP_TITLE[op]}</div>
+            <div class="grid-wrap">
+              <table class="grid" data-testid={`grid-${op}`}>
+                <thead>
+                  <tr>
+                    <th />
+                    {cols.map((y) => (
+                      <th key={y}>{y}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((x) => (
+                    <tr key={x}>
+                      <th>{x}</th>
+                      {cols.map((y) => cell(map.get(`${x}-${y}`)))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })}
+      {other.length > 0 && (
+        <table class="grid">
+          <tbody>
+            <tr>{other.map((x) => cell(x))}</tr>
+          </tbody>
+        </table>
+      )}
+      {selected && <CardDetail c={c} card={selected} st={stats.get(selected.id)} />}
+
+      <h3>Families</h3>
+      {fams.map((f) => {
+        const unlocked = c.settings.unlockedFamilies.includes(f);
+        const susp = c.settings.suspendedFamilies.includes(f);
+        const p = familyProgress(cards, f, c.states, c.settings);
+        return (
+          <div class="fam" key={f}>
+            <span style={{ flex: 1 }}>
+              {deck.familyNames?.[f] ?? f} <span class="muted small">{susp ? 'suspended' : unlocked ? '' : 'locked'}</span>
+            </span>
+            {unlocked && (
+              <span class="bar" title={`${Math.round(p * 100)}% learned`}>
+                <div style={{ width: `${p * 100}%` }} />
+              </span>
+            )}
+            <button type="button" class="btn small" onClick={() => void c.toggleSuspendFamily(f)}>
+              {susp ? 'Resume' : 'Suspend'}
+            </button>
+          </div>
+        );
+      })}
+      {next && (
+        <div class="btns" style={{ marginTop: '10px' }}>
+          <button type="button" class="btn" onClick={() => void c.unlockNext(deck.deckId)}>
+            Unlock next family now ({deck.familyNames?.[next] ?? next})
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CardDetail({ c, card, st }: { c: Controller; card: Card; st: CardStats | undefined }) {
+  const s = c.states.get(card.id);
+  const susp = c.settings.suspendedCards.includes(card.id);
+  return (
+    <div class="panel" style={{ background: 'var(--bg)' }}>
+      <b>
+        {card.prompt} = {card.answer}
+      </b>
+      <div class="small">
+        Accuracy (first try each day): {pct(st?.accuracy ?? null)} · median time: {fmtSec(st?.medianMs ?? null)} · answers: {st?.attempts ?? 0}
+      </div>
+      {s && (
+        <div class="small muted">
+          Stability {s.stability.toFixed(1)} d · next due {fmtDate(s.due)} · lapses {s.lapses} · {s.consecutiveCorrect} correct in a row
+        </div>
+      )}
+      <button type="button" class="btn small" style={{ marginTop: '6px' }} onClick={() => void c.toggleSuspendCard(card.id)}>
+        {susp ? 'Resume card' : 'Suspend card'}
+      </button>
+    </div>
+  );
+}
+
+function DeckSettingsPanel({ c, deck, first }: { c: Controller; deck: DeckFile; first: boolean }) {
+  const ds: DeckSettings = c.settings.decks[deck.deckId];
+  if (!ds) return null;
+  const set = (patch: Partial<DeckSettings>) => c.updateSettings({ decks: { ...c.settings.decks, [deck.deckId]: { ...ds, ...patch } } });
+  return (
+    <div class="panel">
+      <div class="field">
+        <b>{deck.name}</b>
+        <span class="btns">
+          {!first && (
+            <button
+              type="button"
+              class="btn small"
+              onClick={() => c.updateSettings({ deckOrder: [deck.deckId, ...c.settings.deckOrder.filter((d) => d !== deck.deckId)] })}
+            >
+              New facts from here first
+            </button>
+          )}
+          {first && <span class="muted small">new facts come from here first</span>}
+        </span>
+      </div>
+      <label class="field">
+        <span>Include in practice</span>
+        <input type="checkbox" checked={ds.enabled} onChange={(e) => set({ enabled: (e.target as HTMLInputElement).checked })} />
+      </label>
+      <NumField label="“Fast” under (s)" value={ds.fastMs / 1000} min={1} max={20} step={0.5} onSet={(v) => set({ fastMs: v * 1000 })} />
+      <NumField label="“Slow” over (s)" value={ds.slowMs / 1000} min={2} max={30} step={0.5} onSet={(v) => set({ slowMs: v * 1000 })} />
+      <p class="muted small" style={{ margin: '6px 0 0' }}>
+        Speed only affects scheduling after 3 correct answers in a row. Answers over 30 s count as interrupted. Each extra answer digit gets {ds.perExtraDigitMs / 1000} s more.
+      </p>
+    </div>
+  );
+}
+
+async function exportBackup(c: Controller, flash: (m: string) => void) {
+  const b = c.backup();
+  const json = JSON.stringify(b);
+  const name = `number-facts-backup-${b.exportedAt.slice(0, 10)}.json`;
+  const file = new File([json], name, { type: 'application/json' });
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  try {
+    if (nav.canShare?.({ files: [file] }) && nav.share) {
+      await nav.share({ files: [file], title: name });
+    } else {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
+    await c.markBackedUp();
+    flash(`Backup saved (${name}).`);
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError') flash(`Backup failed: ${(e as Error).message}`);
+  }
+}
+
+async function importFile(c: Controller, f: File, flash: (m: string) => void) {
+  try {
+    const data = JSON.parse(await f.text());
+    if (data && data.app) {
+      if (!confirm('Restore this backup? It replaces all decks, settings and progress on this device.')) return;
+      await c.restore(data);
+      flash('Backup restored.');
+    } else {
+      const d = await c.importDeck(data);
+      flash(`Deck “${d.name}” imported (${d.cards.length} cards).`);
+    }
+  } catch (e) {
+    flash(`Import failed: ${(e as Error).message}`);
+  }
+}
