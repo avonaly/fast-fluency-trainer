@@ -28,8 +28,8 @@ Run `npm test`, `npm run build` and `npm run e2e` before proposing a merge to `m
 - **Replay must stay deterministic.** If you change `applyEvent`, `rateAnswer` or the FSRS parameters, the "replay equals live state" and two-device convergence tests must still pass.
 - **Merge rules in `src/core/sync.ts` are shared by the app and the server.** Change both sides together and keep merges symmetric: `merge(a, b)` must equal `merge(b, a)`.
 - **Card ids are stable.** Never rename ids in the built-in decks (`src/core/defaultDecks.ts`), because progress is keyed on them. Bump the deck `version` when a deck's content changes.
-- **D1 migrations go in a new numbered file** in `worker/migrations/` and must be backwards compatible with the running Worker. They are applied by hand before the code that needs them is merged (see `docs/deployment.md`). Never edit an applied migration.
-- **The Worker name in `wrangler.toml` (`fast-fluency-trainer`) must match the Cloudflare dashboard.** Don't change it, or the D1 `database_id`, without the owner.
+- **D1 migrations go in a new numbered file** in `worker/migrations/` and must be backwards compatible with the running Worker. They are applied by hand, to the preview database (`npm run db:migrate:preview`) and then production (`npm run db:migrate`), before the code that needs them is merged (see `docs/deployment.md`). Never edit an applied migration.
+- **The Worker name in `wrangler.toml` (`fast-fluency-trainer`) must match the Cloudflare dashboard.** Don't change it, or either D1 `database_id`, without the owner. Every new binding needs a preview-safe entry under `[previews]`, or preview builds fail.
 - **Child-facing UI:**
   - Use calm feedback: no timers, streaks, points or punishing sounds.
   - Use large touch targets (keys ≥ 56 px) and no accidental zoom or scroll.
@@ -42,7 +42,7 @@ Run `npm test`, `npm run build` and `npm run e2e` before proposing a merge to `m
 
 ## Workflow
 
-- Work on a feature branch. `main` is production.
+- Work on a feature branch. `main` is production. Every pushed branch gets a preview deployment with its own test database, so you can check a change on a device before merging.
 - Record user-visible changes in `CHANGELOG.md` under *Unreleased*. Bump `version` in `package.json` when releasing, because it is shown in the parent view.
 - Update `docs/architecture.md` when you change the data model, the sync API or a design decision. Update `docs/deployment.md` when you change hosting, the build or migrations.
 - Keep a test with each bug fix that would have caught it.

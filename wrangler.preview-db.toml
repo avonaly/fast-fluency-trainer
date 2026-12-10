@@ -1,0 +1,11 @@
+# Used only to apply D1 migrations to the preview database:
+#   npm run db:migrate:preview
+# (`wrangler d1 migrations apply` does not read the [previews] block in
+# wrangler.toml.) Not a deployable Worker.
+name = "fast-fluency-trainer-preview-db"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "number-facts-preview"
+database_id = "948c701c-15e2-4013-8c96-1c11aa203ae1"
+migrations_dir = "worker/migrations"

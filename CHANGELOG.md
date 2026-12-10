@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- **Deploys:** builds run the unit tests (`npm run build:ci`) before deploying, for production and previews.
+- **Previews:** every pushed branch gets a preview deployment that uses a separate database (`number-facts-preview`).
+
 ## [1.1.0] - 2026-12-10
 
 ### Added

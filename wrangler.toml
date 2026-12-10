@@ -16,3 +16,12 @@ binding = "DB"
 database_name = "number-facts"
 database_id = "8ac4cee1-5d71-42fd-a830-304550450dc7"
 migrations_dir = "worker/migrations"
+
+# Preview builds (pushes to branches other than main) use their own
+# database, so test changes never touch the family's real progress.
+# Apply migrations to both databases (see docs/deployment.md).
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "number-facts-preview"
+database_id = "948c701c-15e2-4013-8c96-1c11aa203ae1"
+migrations_dir = "worker/migrations"
