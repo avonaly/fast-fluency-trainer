@@ -6,7 +6,7 @@
 | --- | --- |
 | Hosting | Cloudflare Workers, with static assets and the API in one Worker |
 | Worker name | `fast-fluency-trainer` (must equal `name` in `wrangler.toml`) |
-| URL | `https://fast-fluency-trainer.<account-subdomain>.workers.dev` |
+| URL | https://fast-fluency-trainer.avonaly.workers.dev |
 | Database | D1 `number-facts`, binding `DB`, id in `wrangler.toml` |
 | CI/CD | Cloudflare Workers Builds, connected to GitHub `avonaly/fast-fluency-trainer` |
 | Production branch | `main` (also the GitHub default branch) |
@@ -67,6 +67,8 @@ Workers Builds' auto-generated token has no D1 permission, so migrations are app
 | Sync fails with "no such table" | The migration was not applied. See *Database migrations*. |
 | Build fails at `npm ci` with "out of sync" | `package-lock.json` is stale. Run `npm install` locally and commit the lockfile. |
 | A device shows an old version | The service worker applies updates on the next launch. Force-quit and reopen the app, or use parent view → *Update now*. |
+| A push to a non-`main` branch shows a red ✗ "Workers Builds" check on GitHub, but the dashboard lists no failed build | Seen on pushes to the work branch: the production build of the same commit on `main` succeeds. This is harmless (non-production builds never replace the live site). To silence it, turn off builds for non-production branches under Settings → Build → Branch control. |
+| The Workers Builds API answers "Invalid token" (code 12006) | It only accepts **user** API tokens, not account-owned ones. Use a user token (My Profile → API Tokens) to read build logs from the API, or read them in the dashboard. |
 | A joining device says "No family with that code" | Mistyped code, or the family was deleted. Copy the link again from a synced device (*Add a device…*). |
 
 ## Local runs
