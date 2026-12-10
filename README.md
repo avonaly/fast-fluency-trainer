@@ -67,53 +67,10 @@ npm run serve       # dist/ + the sync API on http://localhost:8787 (Node + SQLi
 
 For the dev server to sync, run `npm run serve` alongside `npm run dev`. Vite proxies `/api` to it.
 
-Layout:
+Before pushing, run `npm test`, `npm run build` and `npm run e2e`.
 
-- `src/core/`: framework-free logic, including the FSRS wrapper and log replay (`scheduler.ts`), rating (`rating.ts`), session planning (`plan.ts`), the in-session queue (`session.ts`), unlocks, decks, stats, backup format and the 4 a.m. day maths. It has no DOM or storage code, and the clock is injected.
-- `src/storage/`: the `Repo` interface and its IndexedDB implementation (`idb`).
-- `src/app/`: the controller (glue between core and storage), the sync client (`sync.ts`), and the iOS and service-worker specifics.
-- `worker/`: the sync server (its Wrangler config is `wrangler.toml` at the repo root). `src/handler.ts` is the API as a plain `Request → Response` function over a D1-shaped database, so the same code runs in the Worker (`src/index.ts`), in the tests and in the local server (`dev/`, Node's built-in SQLite). The schema is in `migrations/`.
-- `src/ui/`: Preact components.
+## Documentation
 
-**Data model:** the review log is append-only and is the source of truth. Card state is rebuilt by replaying it through FSRS at every launch (about 0.2 s for a heavy year of use). Only the first answer to a card in a scheduling day updates FSRS. Same-day re-tries after a miss are logged (`graded: false`) for statistics but don't touch the schedule. *Reset progress* appends `reset` events instead of deleting anything.
-
-**Sync:** the merge rules are in `src/core/sync.ts` and are shared by the app and the server.
-- Events are a set union by `id`.
-- Settings are last-writer-wins per field, using per-field timestamps.
-- Decks are last-writer-wins per deck, by version and then `updatedAt`.
-
-The server stores events with an increasing `seq` that clients use as a pull cursor, and it never stores the family key, only its SHA-256.
-
-API: `POST /api/sync` with `Authorization: Bearer <family key>` and body `{cursor, events, settings, settingsClock, decks, create?}` returns `{events (after cursor, paged), cursor, hasMore, settings, settingsClock, decks}`. `DELETE /api/family` erases the family's data.
-
-## Deploying
-
-**With sync (Cloudflare Workers + D1):** one Worker serves both the app and `/api`, so they share an origin. The free plan is plenty for one family. `wrangler.toml` at the repo root holds the Worker name (`fast-fluency-trainer`) and the D1 binding (database `number-facts`).
-
-*Automatic deploys from GitHub (Workers Builds).* Set this up once in the Cloudflare dashboard:
-
-1. Workers & Pages → *Create application* → *Import a repository* (GitHub), and pick this repository. If the Worker already exists, use *Settings → Builds → Connect* instead.
-2. Settings:
-   - **Worker / project name:** `fast-fluency-trainer`. It must match `name` in `wrangler.toml`, or the build fails.
-   - **Production branch:** `main`.
-   - **Build command:** `npm run build:ci`. This runs the unit tests, so a failing test stops the deploy, and then builds the app.
-   - **Deploy command:** `npx wrangler deploy` (the default).
-   - **Root directory:** leave it empty (the repository root).
-3. Save and deploy. After that, every push to `main` builds and deploys. Node is pinned to 22 by `.node-version`.
-
-*Database migrations are run by hand*, because the token Workers Builds creates can't edit D1. Run this once now, and again whenever a file is added to `worker/migrations/`:
-
-```sh
-npx wrangler login
-npm run db:migrate      # wrangler d1 migrations apply number-facts --remote
-```
-
-*Manual deploy* (without GitHub): `npm run build && npm run db:migrate && npm run deploy`.
-
-The app is then at `https://fast-fluency-trainer.<your-subdomain>.workers.dev`. A custom domain can be added under the Worker's *Settings → Domains & Routes*. To test locally in the real Workers runtime, run `npx wrangler d1 migrations apply number-facts --local && npx wrangler dev`.
-
-**Without sync:** the build is a static site in `dist/`, served over HTTPS. *Turn on sync* then reports that the server can't be reached, and everything else works.
-
-- **Cloudflare Pages:** set the build command to `npm run build` and the output directory to `dist`.
-- **GitHub Pages (project site):** build with `BASE_PATH=/<repo-name>/ npm run build` and publish `dist/`. GitHub Pages for a private repository needs a paid plan.
-- Icons are generated from `scripts/icon.svg` with `node scripts/make-icons.mjs`.
+- [docs/architecture.md](docs/architecture.md): code layout, data model, sync design and API, and the main design decisions.
+- [docs/deployment.md](docs/deployment.md): how the live app is hosted and released, database migrations, rollback and troubleshooting.
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version.

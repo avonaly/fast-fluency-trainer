@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The version is shown in the app's parent view.
+
+## [Unreleased]
+
+## [1.1.0] - 2026-12-10
+
+### Added
+- **Sync between devices.** An optional Cloudflare Worker and D1 database keep a shared copy, so a child's devices and a parent's phone see the same progress. Devices keep working offline and send queued answers when they are back online.
+  - A family joins with a secret link, QR code or code. There are no accounts.
+  - Parent devices open straight on the progress view and can change settings for the child.
+  - *Delete server copy* erases a family's data.
+- Deployment from GitHub with Cloudflare Workers Builds. A failing unit test stops a deploy.
+- Documentation: `AGENTS.md`, `docs/architecture.md`, `docs/deployment.md`, this changelog.
+
+### Changed
+- When two devices answer the same card on the same day, only the earlier answer updates the schedule.
+- The 14-day backup reminder is hidden while sync is working.
+- `wrangler.toml` moved to the repository root. The Worker is named `fast-fluency-trainer`.
+
+## [1.0.0] - 2026-12-10
+
+### Added
+- **Fact practice.**
+  - Times tables 2–12, and addition and subtraction to 20, introduced family by family.
+  - FSRS spaced repetition (`ts-fsrs`).
+  - Typed answers on a large number pad, graded automatically by correctness and speed. Speed only counts after 3 correct answers in a row.
+  - Missed facts return in the same session, with an optional picture hint.
+  - Short sessions: 40 cards or 10 minutes.
+- **Parent view** behind press-and-hold:
+  - progress grids, counts and settings
+  - suspend and unlock controls
+  - deck import, JSON backup and restore
+- **Offline-first iOS PWA:** service worker, home-screen install hint, persistent-storage request, visible version and update prompt.

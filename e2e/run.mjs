@@ -220,7 +220,7 @@ try {
     await page.getByTestId('grid-add').waitFor();
     const t = await page.getByTestId('parent').innerText();
     assert.match(t, /answers today/);
-    assert.match(await page.getByTestId('version').innerText(), /1\.0\.0/);
+    assert.match(await page.getByTestId("version").innerText(), new RegExp(JSON.parse(readFileSync("package.json", "utf8")).version.replace(/\./g, "\\.")));
     assert.notEqual(await page.getByTestId('persist').innerText(), '…');
     assert.equal(await page.getByTestId('last-backup').innerText(), 'never');
   });
