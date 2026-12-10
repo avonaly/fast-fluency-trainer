@@ -88,13 +88,13 @@ API: `POST /api/sync` with `Authorization: Bearer <family key>` and body `{curso
 
 ## Deploying
 
-**With sync (Cloudflare Workers + D1):** one Worker serves both the app and `/api`, so they share an origin. The free plan is plenty for one family. `wrangler.toml` at the repo root holds the Worker name (`number-facts`) and the D1 binding.
+**With sync (Cloudflare Workers + D1):** one Worker serves both the app and `/api`, so they share an origin. The free plan is plenty for one family. `wrangler.toml` at the repo root holds the Worker name (`fast-fluency-trainer`) and the D1 binding (database `number-facts`).
 
 *Automatic deploys from GitHub (Workers Builds).* Set this up once in the Cloudflare dashboard:
 
 1. Workers & Pages → *Create application* → *Import a repository* (GitHub), and pick this repository. If the Worker already exists, use *Settings → Builds → Connect* instead.
 2. Settings:
-   - **Worker / project name:** `number-facts`. It must match `name` in `wrangler.toml`, or the build fails.
+   - **Worker / project name:** `fast-fluency-trainer`. It must match `name` in `wrangler.toml`, or the build fails.
    - **Production branch:** `main`.
    - **Build command:** `npm run build:ci`. This runs the unit tests, so a failing test stops the deploy, and then builds the app.
    - **Deploy command:** `npx wrangler deploy` (the default).
@@ -110,7 +110,7 @@ npm run db:migrate      # wrangler d1 migrations apply number-facts --remote
 
 *Manual deploy* (without GitHub): `npm run build && npm run db:migrate && npm run deploy`.
 
-The app is then at `https://number-facts.<your-subdomain>.workers.dev`. A custom domain can be added under the Worker's *Settings → Domains & Routes*. To test locally in the real Workers runtime, run `npx wrangler d1 migrations apply number-facts --local && npx wrangler dev`.
+The app is then at `https://fast-fluency-trainer.<your-subdomain>.workers.dev`. A custom domain can be added under the Worker's *Settings → Domains & Routes*. To test locally in the real Workers runtime, run `npx wrangler d1 migrations apply number-facts --local && npx wrangler dev`.
 
 **Without sync:** the build is a static site in `dist/`, served over HTTPS. *Turn on sync* then reports that the server can't be reached, and everything else works.
 
