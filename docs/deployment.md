@@ -39,7 +39,9 @@ The Workers Builds settings live in the Cloudflare dashboard, under Workers & Pa
 
 Every push to a branch other than `main` builds a **preview**, with its own URL shown in the GitHub check and in the dashboard (Workers & Pages → `fast-fluency-trainer` → Deployments). A preview never replaces production.
 
-Previews use the separate database `number-facts-preview`, so you can try a change end to end, including sync, without touching the family's real progress. A preview's sync data is test data. Join it with a family code created on the preview, not the real one.
+All previews, of every branch, share **one** preview database (`number-facts-preview`) and **one** preview OAuth namespace (`fast-fluency-trainer-oauth-preview`). They are separate from production, so you can try a change end to end, including sync, without touching the family's real progress, but they are not separate from each other: two branches see the same test families and connections. Nothing is created or destroyed per branch, so deleting a branch does not delete test data. A preview's sync data is test data. Join it with a family code created on the preview, not the real one. To clear it, use *Delete server copy* in the parent view of each test family, or the D1 console.
+
+**A stable preview URL.** A preview's URL is derived from its branch name (`https://<branch>-fast-fluency-trainer.<account>.workers.dev`), so it lasts as long as that branch is kept and the branch keeps its data. For an MCP client that must stay connected to a test server (the connector is registered per URL), keep a long-lived branch such as `mcp-staging`, merge or reset feature branches onto it when you want to test them, and use its URL. Test data persists in the shared preview database and namespace, so the same test family and connection keep working across pushes. Treat the branch as scratch: never merge it to `main` as it is, and merge only the feature branches.
 
 ## Database migrations
 

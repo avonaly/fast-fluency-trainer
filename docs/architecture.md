@@ -160,7 +160,7 @@ These depart from, or fill gaps in, the original spec. Each is backed by tests i
 9. **One Worker serves both the app and the API.** One origin means no CORS, and the deploy unit is a single Worker.
 10. **The sync API is Worker-agnostic.** The handler takes Web `Request` objects and a minimal D1 interface, so it is tested in Node against real SQLite.
 11. **Lighthouse's PWA category no longer exists.** The browser test checks installability (manifest, icons, iOS tags, service worker, offline start) directly instead.
-12. **The MCP server lives in the same Worker and database.** One deploy, one origin for the app, the API, OAuth and MCP, and previews get the whole stack with their own data.
+12. **The MCP server lives in the same Worker and database.** One deploy, one origin for the app, the API, OAuth and MCP, and previews get the whole stack, using the shared preview database and OAuth namespace rather than production's.
 13. **OAuth storage is Workers KV.** It is the library's supported storage. The cost is eventual consistency: a revoked token can keep working for up to about a minute at other locations, which is acceptable for read and edit access to practice settings. Previews use their own namespace so test grants never mix with production.
 14. **An assistant is bound to a family by its key, checked once.** There are no accounts, so the family key is the identity. Only its hash is stored, in the grant.
 15. **Remote edits are settings changes, never events.** They go through the same per-field clock and merge as a device's change, so they can't rewrite history and every device converges.

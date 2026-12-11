@@ -40,7 +40,7 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 No change to how the app behaves. This release is about deployment.
 
 ### Added
-- **Previews:** every pushed branch gets a preview deployment with its own URL. It uses a separate database (`number-facts-preview`), so a change can be tried on a device before it reaches `main`.
+- **Previews:** every pushed branch gets a preview deployment with its own URL. It uses a separate preview database (`number-facts-preview`, shared by all previews), so a change can be tried on a device before it reaches `main`.
 
 ### Fixed
 - **Tests now run before every deploy.** Production and preview builds run `npm run build:ci`. Until now the production build ran `npm run build`, so the unit tests were skipped.
