@@ -14,7 +14,7 @@ A small, local-first PWA that drills a child on arithmetic facts (times tables 2
 
 **Backups:** in the parent view, tap *Export backup* and choose *Save to Files* (or AirDrop it to a laptop). iOS storage for home-screen apps is durable in practice but still best-effort, so the parent view reminds you after 14 days without a backup. *Import backup or deck…* restores a backup (it replaces everything) or adds or updates a deck.
 
-**Updates:** a new version downloads in the background. If it arrives within a few seconds of launch it applies straight away. Otherwise the parent view shows *Update available* with an *Update now* button. The version and build time are shown under *This device*.
+**Updates:** a new version downloads in the background. If it arrives within a few seconds of launch it applies straight away. Otherwise the parent view shows *Update available* with an *Update now* button. The build number (the number of commits on `main`), its commit and its date are shown under *This device*.
 
 **Sync between devices (optional):** in the parent view, open *Sync between devices* and tap *Turn on sync*. Then tap *Add a device…* to see a link, a QR code and a code. On the other device, install the app first, open it, choose *Join a family* (on the home screen of a fresh install, or in the parent view) and paste the link or type the code. You can choose whether the device is the child's (for practising) or a parent's, which opens straight on the progress view. A QR code or link opens in Safari, whose storage is separate from the home-screen app, so Safari shows the code to copy and the install steps instead of joining there.
 
@@ -75,4 +75,4 @@ Before pushing, run `npm test`, `npm run build` and `npm run e2e`.
 
 - [docs/architecture.md](docs/architecture.md): code layout, data model, sync design and API, and the main design decisions.
 - [docs/deployment.md](docs/deployment.md): how the live app is hosted and released, database migrations, rollback and troubleshooting.
-- [CHANGELOG.md](CHANGELOG.md): what changed in each version.
+- [CHANGELOG.md](CHANGELOG.md): what changed in each build.

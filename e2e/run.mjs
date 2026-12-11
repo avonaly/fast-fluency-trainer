@@ -4,7 +4,7 @@
 //
 // Run after `npm run build`:  npm run e2e
 // Set SHOTS=dir to save screenshots.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium, devices } from 'playwright';
@@ -220,7 +220,10 @@ try {
     await page.getByTestId('grid-add').waitFor();
     const t = await page.getByTestId('parent').innerText();
     assert.match(t, /answers today/);
-    assert.match(await page.getByTestId("version").innerText(), new RegExp(JSON.parse(readFileSync("package.json", "utf8")).version.replace(/\./g, "\\.")));
+    const build = execFileSync('git', ['rev-list', '--count', 'HEAD']).toString().trim();
+    const commit = execFileSync('git', ['rev-parse', '--short=7', 'HEAD']).toString().trim();
+    const shown = await page.getByTestId('version').innerText();
+    assert.match(shown, new RegExp(`^Build ${build}\\+? \\(${commit},`), shown);
     assert.notEqual(await page.getByTestId('persist').innerText(), '…');
     assert.equal(await page.getByTestId('last-backup').innerText(), 'never');
   });

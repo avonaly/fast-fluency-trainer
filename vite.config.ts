@@ -1,9 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+// @ts-expect-error plain ESM helper without type declarations
+import { buildInfo, buildLabel } from './scripts/build-info.mjs';
+
+const build = buildInfo();
+console.log(`[build-info] ${buildLabel(build)} · ${build.commit} · ${build.branch}`);
 
 // BASE_PATH lets the same build run at a sub-path, e.g. GitHub Pages
 // project sites: BASE_PATH=/fast-fluency-trainer/ npm run build
@@ -14,8 +17,10 @@ export default defineConfig({
   // `npm run dev` talks to the local sync server (`npm run serve`).
   server: { proxy: { '/api': 'http://localhost:8787' } },
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version),
-    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    __APP_VERSION__: JSON.stringify(buildLabel(build)),
+    __BUILD_COMMIT__: JSON.stringify(build.commit),
+    __BUILD_BRANCH__: JSON.stringify(build.branch),
+    __BUILD_TIME__: JSON.stringify(build.time),
   },
   plugins: [
     preact(),

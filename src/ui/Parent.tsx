@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Controller } from '../app/controller';
 import type { SyncClient } from '../app/sync';
-import { APP_VERSION, BUILD_TIME, ensurePersistence, isIOS, isStandalone, sw, type PersistInfo } from '../app/platform';
+import { APP_VERSION, BUILD_BRANCH, BUILD_COMMIT, BUILD_TIME, ensurePersistence, isIOS, isStandalone, sw, type PersistInfo } from '../app/platform';
 import { familyOrder } from '../core/deck';
 import { dueCards } from '../core/plan';
 import { cardStats, counts, learnState, type CardStats, type LearnState } from '../core/stats';
@@ -159,9 +159,13 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
           <span>{isStandalone() ? 'home-screen app' : 'browser tab'}</span>
         </div>
         <div class="field">
-          <span>App version</span>
+          <span>App build</span>
           <span data-testid="version">
-            {APP_VERSION} <span class="muted small">({BUILD_TIME.slice(0, 16).replace('T', ' ')})</span>
+            {APP_VERSION}{' '}
+            <span class="muted small">
+              ({BUILD_COMMIT}, {fmtDate(BUILD_TIME)}
+              {BUILD_BRANCH && BUILD_BRANCH !== 'main' ? `, preview of ${BUILD_BRANCH}` : ''})
+            </span>
           </span>
         </div>
         <div class="field">

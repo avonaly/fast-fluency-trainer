@@ -43,6 +43,7 @@ Run `npm test`, `npm run build` and `npm run e2e` before proposing a merge to `m
 ## Workflow
 
 - Work on a feature branch. `main` is production. Every pushed branch gets a preview deployment with its own test database, so you can check a change on a device before merging.
-- Record user-visible changes in `CHANGELOG.md` under *Unreleased*. Bump `version` in `package.json` when releasing, because it is shown in the parent view.
+- Record user-visible changes in `CHANGELOG.md` under *Unreleased*. There is no version to bump. The app is identified by its **build number**: the number of commits in the built branch, computed by `scripts/build-info.mjs` at build time and shown in the parent view. When a release reaches `main`, retitle *Unreleased* as `Build <n> - <date>`, where `<n>` is `git rev-list --count HEAD` of the release commit, and start a new empty *Unreleased*.
+- Keep `main`'s history linear (fast-forward merges or rebase, never force-push), so build numbers keep going up.
 - Update `docs/architecture.md` when you change the data model, the sync API or a design decision. Update `docs/deployment.md` when you change hosting, the build or migrations.
 - Keep a test with each bug fix that would have caught it.

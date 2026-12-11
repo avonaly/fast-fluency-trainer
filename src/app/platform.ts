@@ -43,8 +43,13 @@ export async function ensurePersistence(): Promise<PersistInfo> {
   return { supported: true, persisted, requestedAt, usage: est?.usage, quota: est?.quota };
 }
 
+/** "Build 12": the number of commits in the built branch. */
 export const APP_VERSION = __APP_VERSION__;
+export const BUILD_COMMIT = __BUILD_COMMIT__;
+export const BUILD_BRANCH = __BUILD_BRANCH__;
 export const BUILD_TIME = __BUILD_TIME__;
+/** Full identity, e.g. for backups: "Build 12 (8624486)". */
+export const BUILD_ID = `${APP_VERSION} (${BUILD_COMMIT})`;
 
 // ---- Service worker updates ------------------------------------------
 

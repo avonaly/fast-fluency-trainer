@@ -22,13 +22,15 @@ The Workers Builds settings live in the Cloudflare dashboard, under Workers & Pa
 ## Releasing
 
 1. Work on a feature branch and run `npm test`, `npm run build` and `npm run e2e` locally.
-2. Update `CHANGELOG.md` under *Unreleased*. When releasing, move those entries under a new version and bump `version` in `package.json`. The parent view shows this version, which makes a stale cache on a device easy to spot.
+2. Update `CHANGELOG.md` under *Unreleased*. When releasing, retitle it `Build <n> - <date>`, where `<n>` is the build number the release commit will have on `main` (`git rev-list --count HEAD` once it is committed). The parent view shows each device's build, which makes a stale cache easy to spot.
 3. Merge into `main` (pull request or fast-forward). Workers Builds then builds and deploys automatically. A failing unit test stops the deploy.
 4. If the release adds a file in `worker/migrations/`, apply the migration **before** merging (see below).
 5. Check:
    - `https://<app-url>/api/health` returns `{"ok":true}`.
-   - In the app's parent view, *This device → App version* shows the new version after the app has been relaunched. Updates apply on the next launch, or with *Update now*.
-6. Optionally tag the release, e.g. `git tag v1.1.1 && git push origin v1.1.1`.
+   - In the app's parent view, *This device → App build* shows the new build number and commit after the app has been relaunched. Updates apply on the next launch, or with *Update now*. A preview build also names its branch there.
+6. Optionally tag the release with its build number, e.g. `git tag build-12 && git push origin build-12`.
+
+**Build numbers.** `scripts/build-info.mjs` computes them at build time as `git rev-list --count HEAD`, and every build log prints a `[build-info]` line. If the build machine's clone is shallow, the script fetches the full history first, and it shows `Build unknown` rather than a wrong number. This relies on `main` staying linear: fast-forward merges only, never force-push.
 
 ### Previews
 
@@ -75,7 +77,7 @@ Workers Builds' auto-generated token has no D1 permission, so migrations are app
 | Cloudflare deploys the wrong branch | Settings → Build → Branch control → production branch = `main`. Workers Builds does not follow changes to GitHub's default branch. |
 | Sync fails with "no such table" | The migration was not applied. See *Database migrations*. |
 | Build fails at `npm ci` with "out of sync" | `package-lock.json` is stale. Run `npm install` locally and commit the lockfile. |
-| A device shows an old version | The service worker applies updates on the next launch. Force-quit and reopen the app, or use parent view → *Update now*. |
+| A device shows an old build | The service worker applies updates on the next launch. Force-quit and reopen the app, or use parent view → *Update now*. |
 | A build fails at the deploy step with "Authentication error [code: 10000]" and then "Invalid access token [code: 9109]" | The build token was deleted or revoked. Regenerate it under Settings → Build → API token. That fixes production, but **each branch with preview builds has its own hidden trigger, which keeps the settings from its first preview build** (token *and* build command). The dashboard doesn't show it, and turning previews off and on doesn't reset it. To fix it: take `trigger.trigger_uuid` from one of the branch's builds (`GET /accounts/<account>/builds/builds/<build uuid>`), then `PATCH /accounts/<account>/builds/triggers/<trigger uuid>` with the new `build_token_uuid` (and `build_command`). The same applies when you change the preview build command for branches that already exist. The build log's "Executing user build command" line shows the settings a build actually used. |
 | A preview build fails with "Your Wrangler configuration is missing a `previews` block" | `wrangler preview` needs preview-safe bindings for every resource. Add or keep a `[[previews.<type>]]` entry in `wrangler.toml` for each binding (today only D1), pointing at preview resources. |
 | The Workers Builds API answers "Invalid token" (code 12006) | It only accepts **user** API tokens, not account-owned ones. Use a user token (My Profile → API Tokens) to read build logs from the API, or read them in the dashboard. |

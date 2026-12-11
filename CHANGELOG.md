@@ -1,10 +1,15 @@
 # Changelog
 
-All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The version is shown in the app's parent view.
+All notable changes to this project are documented here, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
+
+Releases are identified by **build number**: the number of commits on `main` (`git rev-list --count <commit>`). The app shows it in the parent view under *This device → App build*. Builds 1–11 were released as versions 1.0.0–1.1.1, so those names are noted next to their entries.
 
 ## [Unreleased]
 
-## [1.1.1] - 2026-12-11
+### Changed
+- The app identifies itself by build number instead of a semantic version. The parent view shows *App build*: the build number, commit, build date, and the branch for a preview.
+
+## Build 11 - 2026-12-11 (was 1.1.1)
 
 No change to how the app behaves. This release is about deployment.
 
@@ -17,7 +22,7 @@ No change to how the app behaves. This release is about deployment.
 ### Changed
 - `docs/deployment.md` adds the live URL and the preview setup. It also covers troubleshooting for a deleted build token, stale per-branch preview settings, and the Workers Builds API token type.
 
-## [1.1.0] - 2026-12-10
+## Build 5 - 2026-12-10 (was 1.1.0)
 
 ### Added
 - **Sync between devices.** An optional Cloudflare Worker and D1 database keep a shared copy, so a child's devices and a parent's phone see the same progress. Devices keep working offline and send queued answers when they are back online.
@@ -32,7 +37,7 @@ No change to how the app behaves. This release is about deployment.
 - The 14-day backup reminder is hidden while sync is working.
 - `wrangler.toml` moved to the repository root. The Worker is named `fast-fluency-trainer`.
 
-## [1.0.0] - 2026-12-10
+## Build 1 - 2026-12-10 (was 1.0.0)
 
 ### Added
 - **Fact practice.**
