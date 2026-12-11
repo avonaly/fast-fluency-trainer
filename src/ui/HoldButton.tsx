@@ -42,14 +42,11 @@ export function HoldButton({ ms = 2000, onHold, dot }: { ms?: number; onHold: ()
       onContextMenu={(e) => e.preventDefault()}
     >
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          fill="currentColor"
-          d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.7h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.7h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"
-        />
+        <path fill="currentColor" fill-rule="evenodd" d="M10.17 4.62L10.82 2.07L13.18 2.07L13.83 4.62L15.92 5.49L18.19 4.15L19.85 5.81L18.51 8.08L19.38 10.17L21.93 10.82L21.93 13.18L19.38 13.83L18.51 15.92L19.85 18.19L18.19 19.85L15.92 18.51L13.83 19.38L13.18 21.93L10.82 21.93L10.17 19.38L8.08 18.51L5.81 19.85L4.15 18.19L5.49 15.92L4.62 13.83L2.07 13.18L2.07 10.82L4.62 10.17L5.49 8.08L4.15 5.81L5.81 4.15L8.08 5.49ZM8.8 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0Z" />
       </svg>
       {progress > 0 && (
         <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
-          <circle cx="22" cy="22" r={r} fill="none" stroke="#4a7fd4" stroke-width="3" stroke-dasharray={`${c * progress} ${c}`} transform="rotate(-90 22 22)" />
+          <circle cx="22" cy="22" r={r} fill="none" stroke="currentColor" style={{ color: 'var(--accent)' }} stroke-width="3" stroke-dasharray={`${c * progress} ${c}`} transform="rotate(-90 22 22)" />
         </svg>
       )}
       {dot && <span class="dot" />}

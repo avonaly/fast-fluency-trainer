@@ -343,6 +343,102 @@ try {
     await parent.close();
   }
 
+  // ---- Dark mode, sticky header and desktop layout --------------------
+  console.log('Dark mode, header and desktop layout');
+  {
+    const bgOf = (pg) => pg.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const openParent = async (pg) => {
+      await pg.goto(URL);
+      await pg.getByTestId('parent-gate').waitFor();
+      await hold(pg);
+      await pg.getByTestId('parent').waitFor();
+    };
+
+    const dctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, colorScheme: 'dark' });
+    const dp = await dctx.newPage();
+    await dp.goto(URL);
+    await step('dark system setting gives a dark study screen and parent view', async () => {
+      await dp.getByTestId('home').waitFor();
+      assert.equal(await bgOf(dp), 'rgb(21, 20, 26)');
+      if (SHOTS) await dp.screenshot({ path: `${SHOTS}/dark-home.png` });
+      await dp.getByTestId('start').tap();
+      await dp.getByTestId('prompt').waitFor();
+      if (SHOTS) await dp.screenshot({ path: `${SHOTS}/dark-study.png` });
+      await openParent(dp);
+      assert.equal(await bgOf(dp), 'rgb(21, 20, 26)');
+      assert.equal(await dp.evaluate(() => getComputedStyle(document.querySelector('.panel')).backgroundColor), 'rgb(33, 31, 40)');
+      if (SHOTS) await dp.screenshot({ path: `${SHOTS}/dark-parent.png`, fullPage: true });
+    });
+    await dctx.close();
+
+    const lctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, colorScheme: 'light' });
+    const lp = await lctx.newPage();
+    await step('light system setting keeps the light palette', async () => {
+      await lp.goto(URL);
+      await lp.getByTestId('home').waitFor();
+      assert.equal(await bgOf(lp), 'rgb(251, 246, 238)');
+    });
+
+    await step('the gear icon is a whole, symmetric shape inside its box', async () => {
+      const r = await lp.evaluate(() => {
+        const b = document.querySelector('[data-testid="parent-gate"] svg:not(.ring) path').getBBox();
+        return { x: b.x, y: b.y, w: b.width, h: b.height };
+      });
+      assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= 24 && r.y + r.h <= 24, JSON.stringify(r));
+      assert.ok(Math.abs(r.x + r.w / 2 - 12) < 0.1 && Math.abs(r.y + r.h / 2 - 12) < 0.1, `off-centre ${JSON.stringify(r)}`);
+      assert.ok(Math.abs(r.w - r.h) < 0.1, `not square ${JSON.stringify(r)}`);
+    });
+
+    await step('parent header is pinned flush to the top and covers content scrolled under it', async () => {
+      await openParent(lp);
+      const r = await lp.evaluate(async () => {
+        const sc = document.querySelector('.parent');
+        sc.scrollTop = 400;
+        await new Promise((res) => requestAnimationFrame(res));
+        const head = document.querySelector('.parent .head').getBoundingClientRect();
+        const cs = getComputedStyle(document.querySelector('.parent'));
+        const hs = getComputedStyle(document.querySelector('.parent .head'));
+        return { top: head.top, left: head.left, right: innerWidth - head.right, pad: cs.paddingTop, pos: hs.position, bg: hs.backgroundColor };
+      });
+      assert.equal(r.pos, 'sticky');
+      assert.equal(r.top, 0, JSON.stringify(r));
+      assert.equal(r.pad, '0px'); // the inset lives inside the header, not above it
+      assert.ok(r.left <= 0 && r.right <= 0, `header not full-bleed ${JSON.stringify(r)}`);
+      assert.notEqual(r.bg, 'rgba(0, 0, 0, 0)');
+    });
+    await lctx.close();
+
+    await step('narrow screens keep one column', async () => {
+      const n = await browser.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 1 });
+      const np = await n.newPage();
+      await openParent(np);
+      const cols = await np.evaluate(() => getComputedStyle(document.querySelector('.parent .dash')).display);
+      assert.equal(cols, 'block');
+      await n.close();
+    });
+
+    await step('a laptop window gets a wide two-column dashboard', async () => {
+      const dk = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+      const kp = await dk.newPage();
+      await openParent(kp);
+      const r = await kp.evaluate(() => {
+        const cols = [...document.querySelectorAll('.parent .col')].map((c) => c.getBoundingClientRect());
+        return {
+          cols: cols.length,
+          sameTop: Math.abs(cols[0].top - cols[1].top) < 2,
+          sideBySide: cols[1].left >= cols[0].right,
+          width: document.querySelector('.parent').getBoundingClientRect().width,
+          overflow: document.documentElement.scrollWidth > innerWidth,
+        };
+      });
+      assert.equal(r.cols, 2);
+      assert.ok(r.sameTop && r.sideBySide, JSON.stringify(r));
+      assert.ok(r.width > 1000 && !r.overflow, JSON.stringify(r));
+      if (SHOTS) await kp.screenshot({ path: `${SHOTS}/desktop-parent.png` });
+      await dk.close();
+    });
+  }
+
   // ---- Small-phone study layout ---------------------------------------
   console.log('Small phone study layout');
   {

@@ -6,6 +6,14 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+### Added
+- **Dark mode** that follows the system setting (`prefers-color-scheme`), on the study screen, the hints and the parent view. The browser `theme-color` follows it too.
+- **Laptop / desktop layout** for the parent view: a wider, two-column dashboard (progress on the left, settings, sync, backup and device info on the right). Phones are unchanged.
+
+### Fixed
+- The parent-gate gear icon was drawn with a malformed path (six uneven teeth, two missing), so it looked cropped. It is now a whole, symmetric gear.
+- On iOS 26 (Liquid Glass) the sticky *Grown-ups* header and *Back to practice* button sat under the status-bar blur, with content showing through. The header now carries the top safe-area inset itself and is opaque out to the screen edges.
+
 ## Build 13 - 2026-12-11
 
 ### Changed

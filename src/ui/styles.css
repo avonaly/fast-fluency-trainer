@@ -12,9 +12,59 @@
   --gentle-bg: #fff3dc;
   --key: #ffffff;
   --key-press: #e9eefb;
+  --accent-shadow: #3763ad;
+  --warn-line: #f0d49c;
+  --danger: #a3392b;
+  --placeholder: #cdc6b8;
+  --cell-locked: #f1ede6;
+  --cell-new: #dcd7ce;
+  --cell-learning: #f6c879;
+  --cell-learned: #9fd8b4;
+  --cell-mastered: #2f9a68;
+  --cell-suspended-a: #eee;
+  --cell-suspended-b: #ccc;
+  --hint-empty: #ebe5da;
+  --hint-frame: #cfc6b6;
+  --hint-cross: #9a9284;
+  --hint-cross-line: #b8b0a2;
   --radius: 22px;
   --font: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light;
+}
+
+/* Dark mode follows the system setting. Calm, low-contrast-glare palette. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15141a;
+    --card: #211f28;
+    --ink: #ece9f2;
+    --muted: #9b96a8;
+    --line: #34313e;
+    --accent: #6c9bf0;
+    --accent-ink: #0f1626;
+    --good: #5cc796;
+    --good-bg: #17332a;
+    --gentle: #e3a449;
+    --gentle-bg: #35291a;
+    --key: #2a2833;
+    --key-press: #3a3850;
+    --accent-shadow: #4a74c4;
+    --warn-line: #5a4623;
+    --danger: #ef8a7a;
+    --placeholder: #5a566a;
+    --cell-locked: #24222c;
+    --cell-new: #3d3a48;
+    --cell-learning: #b98a33;
+    --cell-learned: #3f8d62;
+    --cell-mastered: #5cc796;
+    --cell-suspended-a: #2a2833;
+    --cell-suspended-b: #3d3a48;
+    --hint-empty: #34313e;
+    --hint-frame: #4a4658;
+    --hint-cross: #8c879a;
+    --hint-cross-line: #6a6678;
+    color-scheme: dark;
+  }
 }
 
 * {
@@ -135,12 +185,12 @@ button {
   font-weight: 700;
   padding: 22px 48px;
   border-radius: 999px;
-  box-shadow: 0 6px 0 #3763ad;
+  box-shadow: 0 6px 0 var(--accent-shadow);
   min-width: 220px;
 }
 .big-btn:active {
   transform: translateY(4px);
-  box-shadow: 0 2px 0 #3763ad;
+  box-shadow: 0 2px 0 var(--accent-shadow);
 }
 .emoji {
   font-size: 72px;
@@ -191,7 +241,7 @@ button {
 }
 .answer.empty::after {
   content: '?';
-  color: #cdc6b8;
+  color: var(--placeholder);
 }
 .answer.correct {
   background: var(--good-bg);
@@ -225,7 +275,7 @@ button {
 .key.enter {
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: 0 3px 0 #3763ad;
+  box-shadow: 0 3px 0 var(--accent-shadow);
 }
 .key.enter:disabled {
   opacity: 0.45;
@@ -321,8 +371,10 @@ button {
   overscroll-behavior: contain;
   -webkit-user-select: text;
   user-select: text;
-  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px)
-    calc(env(safe-area-inset-bottom) + 30px) calc(env(safe-area-inset-left) + 14px);
+  /* No top padding: the sticky header carries the status-bar inset itself, so
+     scrolled content can never show through above it. */
+  padding: 0 calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 30px)
+    calc(env(safe-area-inset-left) + 14px);
   max-width: 760px;
   margin: 0 auto;
   font-size: 15px;
@@ -344,10 +396,65 @@ button {
   justify-content: space-between;
   align-items: center;
   position: sticky;
-  top: calc(-1 * env(safe-area-inset-top) - 8px);
-  background: var(--bg);
-  padding: 6px 0;
+  top: 0;
   z-index: 2;
+  background: var(--bg);
+  /* Extend the opaque background to the screen edges and under the status bar. */
+  margin: 0 calc(-14px - env(safe-area-inset-right)) 0 calc(-14px - env(safe-area-inset-left));
+  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) 6px
+    calc(env(safe-area-inset-left) + 14px);
+  border-bottom: 1px solid transparent;
+}
+.parent .dash {
+  display: block;
+}
+.parent .col {
+  min-width: 0;
+}
+
+/* Laptop / desktop: use the width. Two columns, bigger type and grid cells. */
+@media (min-width: 900px) and (hover: hover) {
+  .parent {
+    max-width: 1180px;
+    font-size: 16px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .parent .head {
+    margin: 0 -32px;
+    padding-left: 32px;
+    padding-right: 32px;
+    border-bottom-color: var(--line);
+  }
+  .parent h1 {
+    font-size: 28px;
+  }
+  .parent .dash {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 0 36px;
+    align-items: start;
+  }
+  .parent h2:first-child {
+    margin-top: 20px;
+  }
+  .parent .stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  table.grid {
+    font-size: 11px;
+    border-spacing: 3px;
+  }
+  table.grid td {
+    width: 30px;
+    height: 30px;
+  }
+  table.grid th {
+    min-width: 24px;
+  }
+  .btn:hover {
+    border-color: var(--muted);
+  }
 }
 .panel {
   background: var(--card);
@@ -358,7 +465,7 @@ button {
 }
 .warn {
   background: var(--gentle-bg);
-  border-color: #f0d49c;
+  border-color: var(--warn-line);
 }
 .stats {
   display: grid;
@@ -397,6 +504,8 @@ button {
   padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
   text-align: right;
 }
 .btn {
@@ -408,11 +517,11 @@ button {
 }
 .btn.primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
   border-color: var(--accent);
 }
 .btn.danger {
-  color: #a3392b;
+  color: var(--danger);
 }
 .btns {
   display: flex;
@@ -457,23 +566,23 @@ table.grid td.sel {
   background: transparent;
 }
 .s-locked {
-  background: #f1ede6;
+  background: var(--cell-locked);
 }
 .s-new {
-  background: #dcd7ce;
+  background: var(--cell-new);
 }
 .s-learning {
-  background: #f6c879;
+  background: var(--cell-learning);
 }
 .s-learned {
-  background: #9fd8b4;
+  background: var(--cell-learned);
 }
 .s-mastered {
-  background: #2f9a68;
+  background: var(--cell-mastered);
   color: #fff;
 }
 .s-suspended {
-  background: repeating-linear-gradient(45deg, #eee, #eee 3px, #ccc 3px, #ccc 6px);
+  background: repeating-linear-gradient(45deg, var(--cell-suspended-a), var(--cell-suspended-a) 3px, var(--cell-suspended-b) 3px, var(--cell-suspended-b) 6px);
 }
 .s-due {
   box-shadow: inset 0 0 0 2px var(--accent);
@@ -532,6 +641,8 @@ table.grid td.sel {
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
   -webkit-user-select: text;
   user-select: text;
 }
@@ -565,4 +676,6 @@ table.grid td.sel {
   font: inherit;
   font-size: 16px;
   padding: 4px;
+  background: var(--bg);
+  color: var(--ink);
 }

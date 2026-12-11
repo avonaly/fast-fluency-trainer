@@ -19,7 +19,7 @@ export function hasHint(prompt: string): boolean {
 
 const BLUE = '#4a7fd4';
 const ORANGE = '#f0a23b';
-const EMPTY = '#ebe5da';
+const EMPTY = 'var(--hint-empty)';
 
 function DotArray({ rows, cols }: { rows: number; cols: number }) {
   const cell = 22;
@@ -53,12 +53,12 @@ function TenFrames({ fills }: { fills: { n: number; color: string; crossed?: boo
     const x = 2 + frame * (frameW + 16) + (k % 5) * cell;
     const y = 2 + Math.floor(k / 5) * cell;
     const s = slots[i];
-    items.push(<rect key={`r${i}`} x={x} y={y} width={cell} height={cell} fill="none" stroke="#cfc6b6" stroke-width="1.5" />);
+    items.push(<rect key={`r${i}`} x={x} y={y} width={cell} height={cell} fill="none" stroke="var(--hint-frame)" stroke-width="1.5" />);
     if (s) {
-      items.push(<circle key={`c${i}`} cx={x + cell / 2} cy={y + cell / 2} r={cell * 0.36} fill={s.crossed ? EMPTY : s.color} stroke={s.crossed ? '#b8b0a2' : 'none'} />);
+      items.push(<circle key={`c${i}`} cx={x + cell / 2} cy={y + cell / 2} r={cell * 0.36} fill={s.crossed ? EMPTY : s.color} stroke={s.crossed ? 'var(--hint-cross-line)' : 'none'} />);
       if (s.crossed)
         items.push(
-          <path key={`x${i}`} d={`M${x + 8} ${y + 8}L${x + cell - 8} ${y + cell - 8}M${x + cell - 8} ${y + 8}L${x + 8} ${y + cell - 8}`} stroke="#9a9284" stroke-width="2" />,
+          <path key={`x${i}`} d={`M${x + 8} ${y + 8}L${x + cell - 8} ${y + cell - 8}M${x + cell - 8} ${y + 8}L${x + 8} ${y + cell - 8}`} stroke="var(--hint-cross)" stroke-width="2" />,
         );
     }
   }

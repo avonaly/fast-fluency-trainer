@@ -63,6 +63,8 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
         <div class="panel warn">You are in a Safari tab. Progress here is separate from the home-screen app.</div>
       )}
 
+      <div class="dash">
+        <div class="col">
       <h2>Today</h2>
       <div class="stats">
         <Stat n={n.dueToday} l="due today" />
@@ -90,6 +92,8 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
         <DeckProgress key={d.deckId} c={c} deck={d} stats={stats} due={due} />
       ))}
 
+        </div>
+        <div class="col">
       <h2>Settings</h2>
       <div class="panel">
         <NumField label="New facts per day" value={c.settings.newPerDay} min={0} max={20} onSet={(v) => c.updateSettings({ newPerDay: v })} />
@@ -193,6 +197,8 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
         >
           Reset all progress
         </button>
+      </div>
+        </div>
       </div>
     </div>
   );
