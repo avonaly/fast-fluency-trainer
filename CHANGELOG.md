@@ -12,7 +12,7 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 - **Revoke all Claude access** in the parent view, under *Sync between devices*, with a list of current connections. *Delete server copy* also revokes them.
 
 ### Deployment
-- New migration `worker/migrations/0002_oauth.sql` (table `oauth_kv` for OAuth records). Apply it to the preview and production databases before merging.
+- OAuth records are stored in two new Workers KV namespaces, `fast-fluency-trainer-oauth` (production) and `fast-fluency-trainer-oauth-preview` (previews), bound as `OAUTH_KV` in `wrangler.toml`. They are already created; there is no migration.
 - `wrangler.toml`: the Worker now runs first for `/mcp`, `/oauth/*` and `/.well-known/oauth-*`, and sets the `global_fetch_strictly_public` compatibility flag.
 
 ## Build 15 - 2026-12-11

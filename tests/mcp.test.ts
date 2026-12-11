@@ -4,6 +4,7 @@ import { EditError, putCustomDeck, setSuspended, unlockFamilies, updateSettings 
 import { builtInDecks } from '../src/core/defaultDecks';
 import { familyId, mergeSettings, stampAll } from '../src/core/sync';
 import { defaultSettings } from '../src/core/types';
+import { memoryKv } from '../worker/dev/memoryKv';
 import { sqliteDb } from '../worker/dev/sqliteDb';
 import { app } from '../worker/src/app';
 import { handleMcp, SCOPE_READ, SCOPE_WRITE, TOOLS } from '../worker/src/mcp';
@@ -15,8 +16,9 @@ const T0 = new Date('2026-12-01T12:00:00.000Z');
 /** A family on the server with one device that has practised and synced. */
 async function setup() {
   const db = sqliteDb();
+  const kv = memoryKv();
   const clock = new FakeClock(local(2026, 12, 1, 17));
-  const f = ((url: string | URL | Request, init?: RequestInit) => app(new Request(url, init), { DB: db }, ctx)) as typeof fetch;
+  const f = ((url: string | URL | Request, init?: RequestInit) => app(new Request(url, init), { DB: db, OAUTH_KV: kv as never }, ctx)) as typeof fetch;
   const { c, repo } = await makeController(clock, seeded(7));
   const s = new SyncClient(c, repo, { apiBase: 'https://facts.test/api/', fetch: f, now: clock.now, debounceMs: 60_000 });
   await s.load();

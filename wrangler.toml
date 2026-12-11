@@ -28,3 +28,13 @@ binding = "DB"
 database_name = "number-facts-preview"
 database_id = "948c701c-15e2-4013-8c96-1c11aa203ae1"
 migrations_dir = "worker/migrations"
+
+# OAuth records for the MCP endpoint (@cloudflare/workers-oauth-provider
+# requires a Workers KV namespace bound as OAUTH_KV).
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "545c34850e3d41a193523a770d90d834"
+
+[[previews.kv_namespaces]]
+binding = "OAUTH_KV"
+id = "4832a2d87b0e40cc8ae547bef57310a7"

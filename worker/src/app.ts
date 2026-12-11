@@ -24,16 +24,16 @@ import {
 import { familyId, isFamilyKey, parseFamilyKey } from '../../src/core/sync';
 import { familyExists } from './familyStore';
 import { handle, type Db } from './handler';
-import { d1Kv, type D1Kv } from './kvD1';
 import { handleMcp, SCOPE_READ, SCOPE_WRITE } from './mcp';
 
 export interface AppEnv {
   DB: Db;
+  /** Workers KV namespace for the OAuth library's records. */
+  OAUTH_KV: unknown;
   ASSETS?: { fetch(req: Request): Promise<Response> };
 }
 
 interface InnerEnv extends AppEnv {
-  OAUTH_KV: D1Kv;
   OAUTH_PROVIDER?: OAuthHelpers;
 }
 
@@ -99,7 +99,7 @@ function provider(origin: string, opts: AppOptions): OAuthProvider<InnerEnv> {
 
 export async function app(req: Request, env: AppEnv, ctx: Ctx, opts: AppOptions = {}): Promise<Response> {
   const url = new URL(req.url);
-  const inner: InnerEnv = { ...env, OAUTH_KV: d1Kv(env.DB, () => (opts.now ?? (() => new Date()))().getTime()) };
+  const inner = env as InnerEnv;
   const helpers = () => getOAuthApi(providerOptions(url.origin, opts), inner);
   if (url.pathname === '/api/claude-access') return claudeAccess(req, env.DB, helpers());
   if (url.pathname.startsWith('/api/')) {

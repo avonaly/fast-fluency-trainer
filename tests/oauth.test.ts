@@ -3,7 +3,7 @@ import { familyId, newFamilyKey, stampAll } from '../src/core/sync';
 import { defaultSettings } from '../src/core/types';
 import { sqliteDb } from '../worker/dev/sqliteDb';
 import { app } from '../worker/src/app';
-import { d1Kv } from '../worker/src/kvD1';
+import { memoryKv } from '../worker/dev/memoryKv';
 
 const ORIGIN = 'https://facts.test';
 const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
@@ -14,11 +14,12 @@ const b64url = (b: ArrayBuffer | Uint8Array) =>
 
 function server() {
   const db = sqliteDb();
+  const kv = memoryKv();
   const cookies = new Map<string, string>();
   const fetchApp = async (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
     if (cookies.size) headers.set('cookie', [...cookies].map(([k, v]) => `${k}=${v}`).join('; '));
-    const r = await app(new Request(new URL(path, ORIGIN), { ...init, headers, redirect: 'manual' }), { DB: db }, ctx);
+    const r = await app(new Request(new URL(path, ORIGIN), { ...init, headers, redirect: 'manual' }), { DB: db, OAUTH_KV: kv as never }, ctx);
     for (const c of r.headers.getSetCookie()) {
       const [kv] = c.split(';');
       const i = kv.indexOf('=');
@@ -97,7 +98,7 @@ function server() {
     if (accessToken) headers.authorization = `Bearer ${accessToken}`;
     return fetchApp('/mcp', { method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }) });
   };
-  return { db, cookies, fetchApp, family, register, consent, token, connect, mcp };
+  return { db, kv, cookies, fetchApp, family, register, consent, token, connect, mcp };
 }
 
 describe('OAuth discovery', () => {
@@ -126,7 +127,7 @@ describe('OAuth discovery', () => {
 
   it('uses the request origin, so each preview is its own resource', async () => {
     const db = sqliteDb();
-    const r = await app(new Request('https://br-fast-fluency-trainer.x.workers.dev/.well-known/oauth-protected-resource/mcp'), { DB: db }, ctx);
+    const r = await app(new Request('https://br-fast-fluency-trainer.x.workers.dev/.well-known/oauth-protected-resource/mcp'), { DB: db, OAUTH_KV: memoryKv() as never }, ctx);
     expect(((await r.json()) as { resource: string }).resource).toBe('https://br-fast-fluency-trainer.x.workers.dev/mcp');
   });
 });
@@ -168,7 +169,8 @@ describe('OAuth consent and tokens', () => {
     void verifier;
 
     // The storage never holds the family key, the tokens or the props in plain text.
-    const rows = JSON.stringify(s.db.raw.prepare('SELECT key, value, metadata FROM oauth_kv').all());
+    const listed = (await s.kv.list()).keys;
+    const rows = JSON.stringify(await Promise.all(listed.map(async (k) => ({ ...k, value: await s.kv.get(k.name) }))));
     expect(rows).not.toContain(key);
     expect(rows).not.toContain(t.body.access_token);
     expect(rows).not.toContain(t.body.refresh_token);
@@ -273,10 +275,10 @@ describe('Revoke all Claude access', () => {
   });
 });
 
-describe('D1-backed KV store', () => {
+describe('in-memory KV stand-in', () => {
   it('gets, puts with expiry and metadata, deletes and lists by prefix with a cursor', async () => {
     let now = 1_000_000;
-    const kv = d1Kv(sqliteDb(), () => now);
+    const kv = memoryKv(() => now);
     await kv.put('a:1', '{"x":1}', { metadata: { m: 1 } });
     await kv.put('a:2', 'two', { expirationTtl: 60 });
     await kv.put('b:1', 'b');

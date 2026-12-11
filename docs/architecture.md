@@ -26,7 +26,7 @@ Each device works on its own IndexedDB copy and runs fully offline. Sync is an o
 | `src/storage/` | `Repo` interface and its IndexedDB implementation (via `idb`). |
 | `src/app/` | `controller.ts` (glue between core and storage), `sync.ts` (sync client), `platform.ts` (iOS, persistence and service worker). |
 | `src/ui/` | Preact components: study screen, number pad, hints, parent view, sync panel. |
-| `worker/src/` | `app.ts` routes the whole Worker and holds the OAuth setup and consent page. `handler.ts` is the sync API, a plain `Request → Response` function over a D1-shaped database. `mcp.ts` is the MCP server and its tools, `familyStore.ts` reads and edits a family's data for them, `kvD1.ts` is the OAuth library's storage over D1. `index.ts` is the Worker entry. |
+| `worker/src/` | `app.ts` routes the whole Worker and holds the OAuth setup and consent page. `handler.ts` is the sync API, a plain `Request → Response` function over a D1-shaped database. `mcp.ts` is the MCP server and its tools, `familyStore.ts` reads and edits a family's data for them, the OAuth library keeps its records in Workers KV (`OAUTH_KV`). `index.ts` is the Worker entry. |
 | `worker/migrations/` | D1 schema migrations, applied in order. |
 | `worker/dev/` | Node stand-in for the Worker (`node:sqlite`), used by tests, `npm run serve` and the browser test, and a stand-in for the runtime-only `cloudflare:workers` module. |
 | `wrangler.toml` | Cloudflare config: Worker name, static assets, D1 binding. |
@@ -86,7 +86,6 @@ Storage (D1, `worker/migrations/0001_init.sql`):
 - `events(seq, family_id, id, body)`: `seq` is the pull cursor. `(family_id, id)` is unique, so pushes are idempotent.
 - `docs(family_id, kind, body)`: `kind` is `settings` or `deck:<id>`.
 
-- `oauth_kv(key, value, metadata, expires_at)` (`0002_oauth.sql`): the OAuth library's records (see *MCP server*).
 
 **Security model:** the family key is 130 random bits, shared by link, QR code or code. Whoever has it can read and write that family's data. There are no accounts. The data holds no names, only card ids, answers, timings and settings.
 
@@ -113,7 +112,7 @@ The provider is built per origin, because a resource URL must be absolute and pr
 
 **Consent page:** shows the client's name (and verified domain for a CIMD client), where the tokens go (with a warning for a local app), and the scopes: `progress:read` always, `progress:write` ticked by default. It asks for the family link or code once. The key is checked before the consent is used up: an unknown key starts the page again with an error. On *Allow*, the grant is stored with `userId` = the family id (the SHA-256 hash, never the key) and props `{ familyId }`. The page sends `no-store`, a strict CSP and `frame-ancestors 'none'`; the library binds the form to the browser with a `__Host-` cookie.
 
-**Storage:** the library expects a KV namespace bound as `OAUTH_KV`. `worker/src/kvD1.ts` gives it a KV-shaped object over the `oauth_kv` table in the existing D1 database instead (get, put with expiry and metadata, delete, list by prefix with a cursor). This needs no new binding or `[previews]` entry, previews get their own copy with their own database, and revocation is immediate because D1 is strongly consistent. What the library stores, per its documentation:
+**Storage:** the library keeps its records in a Workers KV namespace bound as `OAUTH_KV` (production and previews have separate namespaces, see `wrangler.toml` and `docs/deployment.md`). Tests and `npm run serve` use `worker/dev/memoryKv.ts`, an in-memory stand-in with the same get, put (expiry, metadata), delete and list-by-prefix behaviour. KV is eventually consistent: a record written or deleted at one Cloudflare location can take up to about 60 seconds to show at others. What the library stores, per its documentation:
 - Client records (`client:<id>`), grants (`grant:<familyId>:<grantId>`, with key metadata for listing), access and refresh tokens (`token:<familyId>:<grantId>:<tokenId>`), and consent and CIMD bookkeeping, each with a TTL.
 - Access tokens, refresh tokens, authorization codes and client secrets only as hashes.
 - Grant `props` encrypted with AES-GCM, under a key wrapped by the token itself, so they can't be read from storage alone.
@@ -121,7 +120,7 @@ The provider is built per origin, because a resource URL must be absolute and pr
 
 Lifetimes: access tokens last 1 hour. A grant ends 60 days after its last refresh (`refreshTokenTTL` and `refreshTokenIdleTTL`), so it lasts while Claude uses it.
 
-**Revoking:** `GET /api/claude-access` (family key as bearer) lists the family's grants with the client name and scope, and `DELETE` revokes them all through the library's `listUserGrants` and `revokeGrant`. The parent view shows the list and a *Revoke all Claude access* button. `DELETE /api/family` revokes them too. A tool call also checks that the family still exists.
+**Revoking:** revocation takes effect at once where it is made, but a revoked token may keep working for up to about 60 seconds at other Cloudflare locations (KV caching). `GET /api/claude-access` (family key as bearer) lists the family's grants with the client name and scope, and `DELETE` revokes them all through the library's `listUserGrants` and `revokeGrant`. The parent view shows the list and a *Revoke all Claude access* button. `DELETE /api/family` revokes them too. A tool call also checks that the family still exists.
 
 **Tools** (`worker/src/mcp.ts`). Read tools need `progress:read`; edit tools need `progress:read` and `progress:write`.
 
@@ -162,7 +161,7 @@ These depart from, or fill gaps in, the original spec. Each is backed by tests i
 10. **The sync API is Worker-agnostic.** The handler takes Web `Request` objects and a minimal D1 interface, so it is tested in Node against real SQLite.
 11. **Lighthouse's PWA category no longer exists.** The browser test checks installability (manifest, icons, iOS tags, service worker, offline start) directly instead.
 12. **The MCP server lives in the same Worker and database.** One deploy, one origin for the app, the API, OAuth and MCP, and previews get the whole stack with their own data.
-13. **OAuth storage is a D1 table, not a KV namespace.** The OAuth library only needs a KV-shaped object, and a table needs no new binding and gives immediate revocation.
+13. **OAuth storage is Workers KV.** It is the library's supported storage. The cost is eventual consistency: a revoked token can keep working for up to about a minute at other locations, which is acceptable for read and edit access to practice settings. Previews use their own namespace so test grants never mix with production.
 14. **Claude is bound to a family by its key, checked once.** There are no accounts, so the family key is the identity. Only its hash is stored, in the grant.
 15. **Remote edits are settings changes, never events.** They go through the same per-field clock and merge as a device's change, so they can't rewrite history and every device converges.
 

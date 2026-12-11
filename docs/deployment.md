@@ -9,6 +9,8 @@
 | URL | https://fast-fluency-trainer.avonaly.workers.dev (MCP: `/mcp`) |
 | Database | D1 `number-facts`, binding `DB`, id in `wrangler.toml` |
 | Preview database | D1 `number-facts-preview`, used by preview builds (`[[previews.d1_databases]]` in `wrangler.toml`) |
+| OAuth storage | Workers KV `fast-fluency-trainer-oauth` (id `545c34850e3d41a193523a770d90d834`), binding `OAUTH_KV` |
+| Preview OAuth storage | Workers KV `fast-fluency-trainer-oauth-preview` (id `4832a2d87b0e40cc8ae547bef57310a7`), used by preview builds (`[[previews.kv_namespaces]]`) |
 | CI/CD | Cloudflare Workers Builds, connected to GitHub `avonaly/fast-fluency-trainer` |
 | Production branch | `main` (also the GitHub default branch) |
 | Build command | `npm run build:ci` (unit tests, then type-check and build) |
@@ -56,14 +58,13 @@ Workers Builds' auto-generated token has no D1 permission, so migrations are app
 | Migration | Production | Preview |
 | --- | --- | --- |
 | `0001_init.sql` | 2026-12-10 | 2026-12-10 |
-| `0002_oauth.sql` | not yet | not yet |
 
 ## MCP server and OAuth
 
 The MCP endpoint and its OAuth flow run in the same Worker; nothing extra is deployed.
 
 - `wrangler.toml` routes `/mcp`, `/oauth/*` and `/.well-known/oauth-*` to the Worker before static assets (`run_worker_first`), and sets the `global_fetch_strictly_public` compatibility flag, which the OAuth library needs to fetch Client ID Metadata Documents safely.
-- OAuth records live in the `oauth_kv` table of the same D1 database (migration `0002_oauth.sql`), so there is no KV namespace and no new binding or `[previews]` entry. Until the migration is applied to a database, the discovery metadata works but client registration and sign-in fail with a server error ("no such table: oauth_kv").
+- OAuth records live in the Workers KV namespaces above (binding `OAUTH_KV`); previews use the preview namespace, so test connections never touch production. Records expire by themselves. If a namespace is deleted, create a new one (`npx wrangler kv namespace create <name>`), put its id in `wrangler.toml` and deploy. Existing Claude connections stop working and must be added again; family data is not affected.
 - Each origin is its own OAuth issuer and resource. A connector added for a preview URL only works on that preview, with the preview's database.
 - To try a preview in Claude, add a custom connector with `https://<preview-url>/mcp` and a family code created on that preview.
 - Expired OAuth records are deleted as new ones are written. No Cron Trigger is needed.
@@ -99,9 +100,8 @@ npm run build && npx wrangler dev
 | Build fails at `npm ci` with "out of sync" | `package-lock.json` is stale. Run `npm install` locally and commit the lockfile. |
 | A device shows an old build | The service worker applies updates on the next launch. Force-quit and reopen the app, or use parent view → *Update now*. |
 | A build fails at the deploy step with "Authentication error [code: 10000]" and then "Invalid access token [code: 9109]" | The build token was deleted or revoked. Regenerate it under Settings → Build → API token. That fixes production, but **each branch with preview builds has its own hidden trigger, which keeps the settings from its first preview build** (token *and* build command). The dashboard doesn't show it, and turning previews off and on doesn't reset it. To fix it: take `trigger.trigger_uuid` from one of the branch's builds (`GET /accounts/<account>/builds/builds/<build uuid>`), then `PATCH /accounts/<account>/builds/triggers/<trigger uuid>` with the new `build_token_uuid` (and `build_command`). The same applies when you change the preview build command for branches that already exist. The build log's "Executing user build command" line shows the settings a build actually used. |
-| A preview build fails with "Your Wrangler configuration is missing a `previews` block" | `wrangler preview` needs preview-safe bindings for every resource. Add or keep a `[[previews.<type>]]` entry in `wrangler.toml` for each binding (today only D1), pointing at preview resources. |
+| A preview build fails with "Your Wrangler configuration is missing a `previews` block" | `wrangler preview` needs preview-safe bindings for every resource. Add or keep a `[[previews.<type>]]` entry in `wrangler.toml` for each binding (today D1 and KV), pointing at preview resources. |
 | The Workers Builds API answers "Invalid token" (code 12006) | It only accepts **user** API tokens, not account-owned ones. Use a user token (My Profile → API Tokens) to read build logs from the API, or read them in the dashboard. |
-| Claude says it couldn't connect, or `/oauth/register` answers 500 | Migration `0002_oauth.sql` is missing on that database. Apply it (see *Database migrations*). |
 | Claude connects but every tool says the family has no settings | The family was created but no device has synced settings yet. Open the app on a synced device. |
 | A joining device says "No family with that code" | Mistyped code, or the family was deleted. Copy the link again from a synced device (*Add a device…*). |
 

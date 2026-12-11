@@ -6,11 +6,13 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { app, isOAuthPath } from '../src/app';
+import { memoryKv } from './memoryKv';
 import { sqliteDb } from './sqliteDb';
 
 const port = Number(process.env.PORT ?? 8787);
 const dist = new URL('../../dist/', import.meta.url).pathname;
 const db = sqliteDb(process.env.DB ?? ':memory:');
+const kv = memoryKv();
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -32,7 +34,7 @@ createServer(async (req, res) => {
       for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
       const r = await app(
         new Request(url, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body, redirect: 'manual' }),
-        { DB: db },
+        { DB: db, OAUTH_KV: kv as never },
         { waitUntil: () => undefined, passThroughOnException: () => undefined },
       );
       const out: Record<string, string | string[]> = Object.fromEntries(r.headers);
