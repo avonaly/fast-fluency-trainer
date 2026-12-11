@@ -52,12 +52,12 @@
     --warn-line: #5a4623;
     --danger: #ef8a7a;
     --placeholder: #5a566a;
-    --cell-locked: #24222c;
-    --cell-new: #3d3a48;
+    --cell-locked: #302e3b;
+    --cell-new: #4b4859;
     --cell-learning: #b98a33;
     --cell-learned: #3f8d62;
     --cell-mastered: #5cc796;
-    --cell-suspended-a: #2a2833;
+    --cell-suspended-a: #302e3b;
     --cell-suspended-b: #3d3a48;
     --hint-empty: #34313e;
     --hint-frame: #4a4658;
@@ -89,6 +89,21 @@ body {
 
 #app {
   height: 100%;
+}
+
+/* Opaque, full-width, fixed strip at the very top. Without a qualifying element at
+   the top edge, iOS 26+ blurs the top of an installed web app. It must be a real
+   opaque background (no backdrop-filter), at least ~10px tall, and present in the
+   initial HTML. It sits in the padding area above the content, so it never overlaps. */
+#top-fill {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(env(safe-area-inset-top) + 10px);
+  background-color: var(--bg);
+  pointer-events: none;
+  z-index: 5;
 }
 
 button {
@@ -124,11 +139,14 @@ button {
   background: var(--line);
   overflow: hidden;
 }
+/* Animate transform (compositor-only) rather than width, which relayouts every frame. */
 .progress > div {
+  width: 100%;
   height: 100%;
   background: var(--accent);
-  border-radius: 6px;
-  transition: width 300ms ease;
+  transform-origin: left center;
+  transition: transform 300ms ease-out;
+  will-change: transform;
 }
 .gear {
   position: relative;
@@ -143,9 +161,41 @@ button {
   padding: 0;
   -webkit-touch-callout: none;
 }
-.gear svg.ring {
+.gear:active {
+  opacity: 0.8;
+}
+.hold-hint {
   position: absolute;
-  inset: 0;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+}
+.hold-bar {
+  width: 72px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.hold-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
 }
 .gear .dot {
   position: absolute;
@@ -359,51 +409,67 @@ button {
   background: none;
   color: var(--accent);
   font-size: 16px;
-  padding: 8px 0;
+  padding: 14px 0;
   text-decoration: underline;
 }
 
 /* ---- parent view ---- */
 .parent {
   height: 100dvh;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; /* only .body scrolls, so nothing ever scrolls under the status bar */
   -webkit-user-select: text;
   user-select: text;
-  /* No top padding: the sticky header carries the status-bar inset itself, so
-     scrolled content can never show through above it. */
-  padding: 0 calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 30px)
-    calc(env(safe-area-inset-left) + 14px);
-  max-width: 760px;
-  margin: 0 auto;
-  font-size: 15px;
+  font-size: 16px;
 }
 .parent h1 {
-  font-size: 24px;
-  margin: 6px 0 4px;
+  font-size: 22px;
+  line-height: 1.15;
+  margin: 0;
 }
 .parent h2 {
-  font-size: 18px;
-  margin: 26px 0 8px;
+  font-size: 19px;
+  margin: 28px 0 10px;
 }
 .parent h3 {
-  font-size: 15px;
-  margin: 16px 0 6px;
+  font-size: 16px;
+  margin: 18px 0 8px;
 }
+/* Header: an opaque bar that holds the top safe-area inset itself. */
 .parent .head {
+  flex: none;
+  position: sticky; /* also a qualifying opaque top-edge element for iOS 26 */
+  top: 0;
+  z-index: 6;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 16px) 8px
+    calc(env(safe-area-inset-left) + 16px);
+}
+.head-in,
+.body-in {
+  max-width: 760px;
+  margin: 0 auto;
+}
+.head-in .btn {
+  min-height: 40px;
+  padding: 6px 14px;
+}
+.head-in {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--bg);
-  /* Extend the opaque background to the screen edges and under the status bar. */
-  margin: 0 calc(-14px - env(safe-area-inset-right)) 0 calc(-14px - env(safe-area-inset-left));
-  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) 6px
-    calc(env(safe-area-inset-left) + 14px);
-  border-bottom: 1px solid transparent;
+  gap: 12px;
+}
+.parent .body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 4px calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 40px)
+    calc(env(safe-area-inset-left) + 16px);
 }
 .parent .dash {
   display: block;
@@ -411,20 +477,27 @@ button {
 .parent .col {
   min-width: 0;
 }
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  transform: translateX(-50%);
+  max-width: min(92vw, 520px);
+  z-index: 10;
+  background: var(--ink);
+  color: var(--bg);
+  padding: 14px 20px;
+  border-radius: 14px;
+  font-weight: 600;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  animation: fade-in 150ms ease;
+}
 
 /* Laptop / desktop: use the width. Two columns, bigger type and grid cells. */
 @media (min-width: 900px) and (hover: hover) {
-  .parent {
+  .head-in,
+  .body-in {
     max-width: 1180px;
-    font-size: 16px;
-    padding-left: 32px;
-    padding-right: 32px;
-  }
-  .parent .head {
-    margin: 0 -32px;
-    padding-left: 32px;
-    padding-right: 32px;
-    border-bottom-color: var(--line);
   }
   .parent h1 {
     font-size: 28px;
@@ -437,9 +510,6 @@ button {
   }
   .parent h2:first-child {
     margin-top: 20px;
-  }
-  .parent .stats {
-    grid-template-columns: repeat(3, 1fr);
   }
   table.grid {
     font-size: 11px;
@@ -490,18 +560,27 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  padding: 7px 0;
+  gap: 12px;
+  padding: 8px 0;
+  min-height: 52px;
   border-bottom: 1px solid var(--line);
+}
+.field input[type='checkbox'],
+.join input[type='radio'] {
+  width: 28px;
+  height: 28px;
+  accent-color: var(--accent);
+  flex: none;
 }
 .field:last-child {
   border-bottom: none;
 }
 .field input[type='number'] {
-  width: 84px;
+  width: 96px;
+  min-height: 46px;
   font: inherit;
-  font-size: 16px; /* ≥16px stops iOS zooming on focus */
-  padding: 6px 8px;
+  font-size: 18px; /* ≥16px stops iOS zooming on focus */
+  padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--bg);
@@ -511,9 +590,34 @@ button {
 .btn {
   border: 1px solid var(--line);
   background: var(--card);
-  border-radius: 10px;
+  border-radius: 12px;
+  padding: 10px 16px;
+  min-height: 46px;
+  font-size: 16px;
+  font-weight: 600;
+  transition: transform 80ms ease, background 120ms;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+  background: var(--key-press);
+}
+.btn.primary:active:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(0.9);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn.ok {
+  background: var(--good-bg);
+  border-color: var(--good);
+  color: var(--good);
+}
+.btn.small {
+  font-size: 14px;
+  min-height: 44px;
   padding: 8px 12px;
-  font-size: 15px;
 }
 .btn.primary {
   background: var(--accent);
@@ -611,7 +715,8 @@ table.grid td.sel {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 5px 0;
+  padding: 6px 0;
+  min-height: 56px;
   border-bottom: 1px solid var(--line);
 }
 .bar {
@@ -631,6 +736,12 @@ table.grid td.sel {
 .join label {
   display: block;
   margin: 8px 0;
+}
+.join fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
 }
 .join input[type='text'] {
   display: block;
@@ -675,7 +786,10 @@ table.grid td.sel {
 .field select {
   font: inherit;
   font-size: 16px;
-  padding: 4px;
+  min-height: 46px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   background: var(--bg);
   color: var(--ink);
 }

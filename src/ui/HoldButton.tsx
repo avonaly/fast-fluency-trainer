@@ -23,8 +23,6 @@ export function HoldButton({ ms = 2000, onHold, dot }: { ms?: number; onHold: ()
       onHold();
     } else timer.current = requestAnimationFrame(tick);
   };
-  const r = 19;
-  const c = 2 * Math.PI * r;
   return (
     <button
       type="button"
@@ -45,9 +43,13 @@ export function HoldButton({ ms = 2000, onHold, dot }: { ms?: number; onHold: ()
         <path fill="currentColor" fill-rule="evenodd" d="M10.17 4.62L10.82 2.07L13.18 2.07L13.83 4.62L15.92 5.49L18.19 4.15L19.85 5.81L18.51 8.08L19.38 10.17L21.93 10.82L21.93 13.18L19.38 13.83L18.51 15.92L19.85 18.19L18.19 19.85L15.92 18.51L13.83 19.38L13.18 21.93L10.82 21.93L10.17 19.38L8.08 18.51L5.81 19.85L4.15 18.19L5.49 15.92L4.62 13.83L2.07 13.18L2.07 10.82L4.62 10.17L5.49 8.08L4.15 5.81L5.81 4.15L8.08 5.49ZM8.8 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0Z" />
       </svg>
       {progress > 0 && (
-        <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
-          <circle cx="22" cy="22" r={r} fill="none" stroke="currentColor" style={{ color: 'var(--accent)' }} stroke-width="3" stroke-dasharray={`${c * progress} ${c}`} transform="rotate(-90 22 22)" />
-        </svg>
+        // Shown to the side of the gear, not around it: a finger would hide a ring.
+        <span class="hold-hint" aria-hidden="true">
+          <span class="hold-bar">
+            <i style={{ transform: `scaleX(${progress})` }} />
+          </span>
+          Keep holding…
+        </span>
       )}
       {dot && <span class="dot" />}
     </button>

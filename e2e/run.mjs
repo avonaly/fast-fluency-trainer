@@ -275,6 +275,13 @@ try {
       await cp.getByTestId('family-code').waitFor();
       await cp.waitForFunction(() => /synced/.test(document.querySelector('[data-testid="sync-status"]')?.textContent ?? ''));
       code = await cp.getByTestId('family-code').innerText();
+      // Tapping Copy link must visibly respond, in the button and in a toast that is on screen.
+      await cp.getByTestId('copy-link').tap();
+      await cp.getByTestId('copy-link').filter({ hasText: /Copied ✓|Copy failed/ }).waitFor();
+      const toast = cp.getByTestId('toast');
+      await toast.waitFor();
+      const tb = await toast.boundingBox();
+      assert.ok(tb && tb.y >= 0 && tb.y + tb.height <= cp.viewportSize().height, JSON.stringify(tb));
       assert.match(code, /^[a-z2-7]{4}(-[a-z2-7]{1,4}){6}$/);
     });
     if (SHOTS) await cp.getByTestId('sync-panel').screenshot({ path: `${SHOTS}/sync-panel.png` });
@@ -436,22 +443,57 @@ try {
       assert.ok(Math.abs(r.w - r.h) < 0.1, `not square ${JSON.stringify(r)}`);
     });
 
-    await step('parent header is pinned flush to the top and covers content scrolled under it', async () => {
+    await step('parent header is a fixed bar; only the body scrolls, so nothing passes under the status bar', async () => {
       await openParent(lp);
       const r = await lp.evaluate(async () => {
-        const sc = document.querySelector('.parent');
-        sc.scrollTop = 400;
+        const body = document.querySelector('[data-testid="parent-body"]');
+        body.scrollTop = 400;
         await new Promise((res) => requestAnimationFrame(res));
         const head = document.querySelector('.parent .head').getBoundingClientRect();
-        const cs = getComputedStyle(document.querySelector('.parent'));
         const hs = getComputedStyle(document.querySelector('.parent .head'));
-        return { top: head.top, left: head.left, right: innerWidth - head.right, pad: cs.paddingTop, pos: hs.position, bg: hs.backgroundColor };
+        const b = body.getBoundingClientRect();
+        return { top: head.top, left: head.left, right: innerWidth - head.right, bg: hs.backgroundColor, scrolled: body.scrollTop, bodyTop: b.top, headBottom: head.bottom, docScroll: document.scrollingElement.scrollTop };
       });
-      assert.equal(r.pos, 'sticky');
       assert.equal(r.top, 0, JSON.stringify(r));
-      assert.equal(r.pad, '0px'); // the inset lives inside the header, not above it
+      assert.ok(r.scrolled > 0 && r.docScroll === 0, JSON.stringify(r));
+      assert.ok(r.bodyTop >= r.headBottom - 0.5, `body overlaps header ${JSON.stringify(r)}`);
       assert.ok(r.left <= 0 && r.right <= 0, `header not full-bleed ${JSON.stringify(r)}`);
       assert.notEqual(r.bg, 'rgba(0, 0, 0, 0)');
+    });
+
+    await step('an opaque full-width fixed strip sits at the top edge (stops the iOS 26 blur)', async () => {
+      const r = await lp.evaluate(() => {
+        const el = document.getElementById('top-fill');
+        const cs = getComputedStyle(el);
+        const b = el.getBoundingClientRect();
+        return { pos: cs.position, bg: cs.backgroundColor, bf: cs.backdropFilter, w: b.width, h: b.height, vw: innerWidth, top: b.top };
+      });
+      assert.equal(r.pos, 'fixed');
+      assert.notEqual(r.bg, 'rgba(0, 0, 0, 0)');
+      assert.ok(r.bf === 'none' || r.bf === '' , JSON.stringify(r));
+      assert.ok(r.w >= 0.9 * (r.vw - 8) && r.h >= 10 && r.top === 0, JSON.stringify(r));
+    });
+
+    await step('progress bar animates with transform, not width', async () => {
+      await lp.getByTestId('close-parent').tap();
+      await lp.getByTestId('start').tap();
+      const t = await lp.evaluate(() => getComputedStyle(document.querySelector('.progress > div')).transitionProperty);
+      assert.equal(t, 'transform');
+    });
+
+    await step('the hold indicator sits beside the gear, not over it', async () => {
+      const gear = lp.getByTestId('parent-gate');
+      const box = await gear.boundingBox();
+      await lp.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await lp.mouse.down();
+      await lp.waitForTimeout(500);
+      const h = await lp.evaluate(() => {
+        const g = document.querySelector('.gear').getBoundingClientRect();
+        const hint = document.querySelector('.hold-hint')?.getBoundingClientRect();
+        return hint && { hintRight: hint.right, gearLeft: g.left, hintLeft: hint.left };
+      });
+      await lp.mouse.up();
+      assert.ok(h && h.hintRight <= h.gearLeft && h.hintLeft >= 0, JSON.stringify(h));
     });
     await lctx.close();
 

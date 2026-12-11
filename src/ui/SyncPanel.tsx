@@ -98,6 +98,25 @@ export function JoinForm({ s, initial = '', onDone, onCancel }: { s: SyncClient;
   );
 }
 
+function CopyButton({ text, flash }: { text: string; flash: (m: string) => void }) {
+  const [state, setState] = useState<'idle' | 'ok' | 'fail'>('idle');
+  return (
+    <button
+      type="button"
+      class={`btn ${state === 'ok' ? 'ok' : ''}`}
+      data-testid="copy-link"
+      onClick={async () => {
+        const ok = await copy(text);
+        setState(ok ? 'ok' : 'fail');
+        flash(ok ? 'Link copied.' : 'Copy failed: select the code instead.');
+        window.setTimeout(() => setState('idle'), 2500);
+      }}
+    >
+      {state === 'ok' ? 'Copied ✓' : state === 'fail' ? 'Copy failed' : 'Copy link'}
+    </button>
+  );
+}
+
 export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => void }) {
   useSync(s);
   const [joining, setJoining] = useState(false);
@@ -161,8 +180,8 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
         </select>
       </label>
       <div class="btns" style={{ marginTop: '8px' }}>
-        <button type="button" class="btn" onClick={() => void s.syncNow()} data-testid="sync-now">
-          Sync now
+        <button type="button" class="btn" disabled={st.syncing} onClick={() => void s.syncNow()} data-testid="sync-now">
+          {st.syncing ? 'Syncing…' : 'Sync now'}
         </button>
         <button type="button" class="btn" onClick={() => setShowLink(!showLink)} data-testid="sync-show-link">
           {showLink ? 'Hide link' : 'Add a device…'}
@@ -178,9 +197,7 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
             {formatFamilyKey(s.key!)}
           </div>
           <div class="btns">
-            <button type="button" class="btn" onClick={async () => flash((await copy(link)) ? 'Link copied.' : 'Copy failed: select the code instead.')}>
-              Copy link
-            </button>
+            <CopyButton text={link} flash={flash} />
             {'share' in navigator && (
               <button type="button" class="btn" onClick={() => void navigator.share({ url: link, title: 'Number Facts family link' }).catch(() => undefined)}>
                 Share link…

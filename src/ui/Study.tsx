@@ -58,7 +58,7 @@ export function Study({ c, onDone, onParent }: { c: Controller; onDone: () => vo
     <div class="screen">
       <div class="topbar">
         <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
-          <div style={{ width: `${total ? (100 * done) / total : 0}%` }} />
+          <div style={{ transform: `scaleX(${total ? done / total : 0})` }} />
         </div>
         <HoldButton onHold={onParent} />
       </div>

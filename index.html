@@ -16,6 +16,9 @@
     <title>Number Facts</title>
   </head>
   <body>
+    <!-- iOS 26+ draws a blur over the top of an installed web app unless WebKit finds an
+         opaque, full-width, fixed or sticky element at the top edge. This is that element. -->
+    <div id="top-fill" aria-hidden="true"></div>
     <div id="app"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -6,6 +6,16 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 25 - 2026-12-11
+
+### Fixed
+- **iOS 26 status-bar blur:** the page now has an opaque, full-width, fixed strip at the top edge (and a sticky parent header). iOS only drops its blur when it finds such an element there.
+- **Parent view on iOS 26:** the page no longer scrolls under the status bar. The header is now a fixed bar and only the content below it scrolls. The header is tidier (one aligned row, subtle divider). *This device* now shows the safe-area values the phone reports, to help diagnose any remaining overlap.
+- **Copy link** (and other actions) now give visible feedback: the button changes to *Copied ✓* and a message appears at the bottom of the screen, where it can be seen. Before, it appeared at the top of the page, out of sight.
+- The progress bar on the study screen now animates smoothly.
+- **Parent gate:** the hold progress is shown in a pill beside the gear, so a finger no longer hides it.
+- **Touch targets in the parent view:** buttons, fields, selects, checkboxes and radios are at least 44 px, with pressed and disabled states. *Sync now* shows *Syncing…*.
+
 ## Build 24 - 2026-12-11
 
 ### Changed

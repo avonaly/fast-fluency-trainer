@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Controller } from '../app/controller';
 import type { SyncClient } from '../app/sync';
 import { APP_VERSION, BUILD_BRANCH, BUILD_COMMIT, BUILD_TIME, ensurePersistence, isIOS, isStandalone, sw, type PersistInfo } from '../app/platform';
@@ -38,14 +38,21 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
 
   return (
     <div class="parent" data-testid="parent">
-      <div class="head">
-        <h1>Grown-ups</h1>
-        <button type="button" class={`btn ${s.role === 'parent' ? '' : 'primary'}`} onClick={onClose} data-testid="close-parent">
-          {s.role === 'parent' ? 'Practise on this device' : 'Back to practice'}
-        </button>
-      </div>
-
-      {msg && <div class="panel">{msg}</div>}
+      <header class="head">
+        <div class="head-in">
+          <h1>Grown-ups</h1>
+          <button type="button" class={`btn ${s.role === 'parent' ? '' : 'primary'}`} onClick={onClose} data-testid="close-parent">
+            {s.role === 'parent' ? 'Practise on this device' : 'Back to practice'}
+          </button>
+        </div>
+      </header>
+      {msg && (
+        <div class="toast" role="status" data-testid="toast">
+          {msg}
+        </div>
+      )}
+      <div class="body" data-testid="parent-body">
+      <div class="body-in">
       {sw.updateAvailable && (
         <div class="panel warn">
           A new version of the app is available.{' '}
@@ -176,6 +183,7 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
           <span>Offline</span>
           <span>{sw.registered ? (sw.offlineReady || navigator.serviceWorker?.controller ? 'ready' : 'installing…') : 'not available'}</span>
         </div>
+        <SafeAreaInfo />
         <div class="field">
           <span>Answers logged</span>
           <span>{c.events.filter((e) => e.kind === 'review').length}</span>
@@ -200,6 +208,30 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
       </div>
         </div>
       </div>
+      </div>
+      </div>
+    </div>
+  );
+}
+
+/** Shows what the device reports for the top safe area, to diagnose iOS status-bar overlap. */
+function SafeAreaInfo() {
+  const probe = useRef<HTMLDivElement>(null);
+  const [txt, setTxt] = useState('…');
+  useEffect(() => {
+    const el = probe.current;
+    if (!el) return;
+    const cs = getComputedStyle(el);
+    const vv = window.visualViewport;
+    setTxt(`top ${cs.paddingTop}, bottom ${cs.paddingBottom} · viewport ${innerWidth}×${innerHeight}${vv ? ` (offset ${Math.round(vv.offsetTop)})` : ''}`);
+  }, []);
+  return (
+    <div class="field">
+      <span>Safe area</span>
+      <span class="small muted" data-testid="safe-area">
+        <span ref={probe} style={{ position: 'absolute', visibility: 'hidden', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }} />
+        {txt}
+      </span>
     </div>
   );
 }
