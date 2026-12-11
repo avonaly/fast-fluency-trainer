@@ -6,6 +6,8 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 20 - 2026-12-11
+
 ### Added
 - **Claude connector.** The Worker now serves a remote MCP server at `/mcp`, so Claude can be added as a custom connector. Claude can read per-fact and per-family progress (accuracy, answer times, FSRS stability, due dates), practice sessions, what is due, unlocks, settings and decks. With permission it can change new facts per day, session limits, deck order and per-deck settings, unlock and suspend families and facts, and add or update custom decks. Changes reach devices through the normal sync. Claude can never record answers or change practice history.
 - Connecting uses OAuth 2.1 with PKCE (`@cloudflare/workers-oauth-provider`): metadata discovery, dynamic client registration, and a consent page that asks for the family code once, checks the family exists and shows what is granted. Only the code's hash is kept, in the grant.
