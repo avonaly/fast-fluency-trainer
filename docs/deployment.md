@@ -28,7 +28,7 @@ The Workers Builds settings live in the Cloudflare dashboard, under Workers & Pa
 5. Check:
    - `https://<app-url>/api/health` returns `{"ok":true}`.
    - In the app's parent view, *This device → App version* shows the new version after the app has been relaunched. Updates apply on the next launch, or with *Update now*.
-6. Optionally tag the release: `git tag v1.1.0 && git push origin v1.1.0`.
+6. Optionally tag the release, e.g. `git tag v1.1.1 && git push origin v1.1.1`.
 
 ### Previews
 

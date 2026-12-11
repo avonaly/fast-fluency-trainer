@@ -4,9 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-11
+
+No change to how the app behaves. This release is about deployment.
+
+### Added
+- **Previews:** every pushed branch gets a preview deployment with its own URL. It uses a separate database (`number-facts-preview`), so a change can be tried on a device before it reaches `main`.
+
+### Fixed
+- **Tests now run before every deploy.** Production and preview builds run `npm run build:ci`. Until now the production build ran `npm run build`, so the unit tests were skipped.
+
 ### Changed
-- **Deploys:** builds run the unit tests (`npm run build:ci`) before deploying, for production and previews.
-- **Previews:** every pushed branch gets a preview deployment that uses a separate database (`number-facts-preview`).
+- `docs/deployment.md` adds the live URL and the preview setup. It also covers troubleshooting for a deleted build token, stale per-branch preview settings, and the Workers Builds API token type.
 
 ## [1.1.0] - 2026-12-10
 
@@ -15,7 +24,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - A family joins with a secret link, QR code or code. There are no accounts.
   - Parent devices open straight on the progress view and can change settings for the child.
   - *Delete server copy* erases a family's data.
-- Deployment from GitHub with Cloudflare Workers Builds. A failing unit test stops a deploy.
+- Deployment from GitHub with Cloudflare Workers Builds.
 - Documentation: `AGENTS.md`, `docs/architecture.md`, `docs/deployment.md`, this changelog.
 
 ### Changed

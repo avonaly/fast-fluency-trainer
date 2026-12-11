@@ -2,6 +2,8 @@
 
 A small, local-first PWA that drills a child on arithmetic facts (times tables 2–12, addition and subtraction to 20) with spaced repetition (FSRS), typed answers on a big number pad and a parent view. It works offline. An optional sync server (a Cloudflare Worker) keeps a copy so several devices, such as the child's iPad and a parent's phone, share the same progress. There are no accounts.
 
+**Live app:** https://fast-fluency-trainer.avonaly.workers.dev. Open it in Safari on the iPhone, then add it to the Home Screen as described below.
+
 ## Using it on an iPhone or iPad
 
 1. Open the site in **Safari**.
