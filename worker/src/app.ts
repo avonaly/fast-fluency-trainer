@@ -207,12 +207,12 @@ ${error ? `<p class="box err">${esc(error)}</p>` : ''}
 <input type="hidden" name="handle" value="${esc(handle)}">
 <input type="hidden" name="q" value="${esc(query)}">
 <label>Family link or code<br><input type="text" name="key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="abcd-efgh-… or the link"></label>
-<p class="muted">Find it in the app: parent view → Sync → <em>Add a device…</em>. Only the family it opens is shared, and the code itself is not stored.</p>
+<p class="muted">Find it in the app: parent view → <em>Sync between devices</em> → <em>Add a device</em>. Only the family it opens is shared, and the code itself is not stored.</p>
 <div class="box"><strong>${name} will be able to:</strong>
 <label><input type="checkbox" checked disabled> ${esc(SCOPE_TEXT[SCOPE_READ])}</label>
 <input type="hidden" name="scope" value="${SCOPE_READ}">
 <label><input type="checkbox" name="scope" value="${SCOPE_WRITE}" checked> ${esc(SCOPE_TEXT[SCOPE_WRITE])}</label>
-<p class="muted">It can never record answers or change practice history. You can end this at any time: parent view → Sync → <em>Revoke all Claude access</em>.</p></div>
+<p class="muted">It can never record answers or change practice history. You can end this at any time: parent view → <em>Sync between devices</em> → <em>Revoke all Claude access</em>.</p></div>
 <p><button class="primary" name="decision" value="approve">Allow</button><button name="decision" value="deny">Deny</button></p>
 </form>`,
     headers,
