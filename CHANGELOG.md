@@ -6,6 +6,8 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 15 - 2026-12-11
+
 ### Added
 - **Dark mode** that follows the system setting (`prefers-color-scheme`), on the study screen, the hints and the parent view. The browser `theme-color` follows it too.
 - **Laptop / desktop layout** for the parent view: a wider, two-column dashboard (progress on the left, settings, sync, backup and device info on the right). Phones are unchanged.
