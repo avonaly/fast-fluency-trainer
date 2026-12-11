@@ -6,6 +6,8 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 13 - 2026-12-11
+
 ### Changed
 - The app identifies itself by build number instead of a semantic version. The parent view shows *App build*: the build number, commit, build date, and the branch for a preview.
 
