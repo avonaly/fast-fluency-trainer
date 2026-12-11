@@ -1,15 +1,18 @@
-# Cloudflare Worker: serves the built app (dist/) and the sync API (/api/*).
+# Cloudflare Worker: serves the built app (dist/), the sync API (/api/*) and
+# the MCP endpoint (/mcp) with its OAuth flow (/oauth/*, /.well-known/oauth-*).
 # Deployed by Cloudflare Workers Builds on every push to the production
 # branch (see README, "Deploying"). The dashboard Worker name must match `name`.
 name = "fast-fluency-trainer"
 main = "worker/src/index.ts"
 compatibility_date = "2026-11-01"
+# Needed by the OAuth library to fetch Client ID Metadata Documents safely.
+compatibility_flags = ["global_fetch_strictly_public"]
 
 [assets]
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/mcp", "/mcp/*", "/oauth/*", "/.well-known/oauth-*"]
 
 [[d1_databases]]
 binding = "DB"

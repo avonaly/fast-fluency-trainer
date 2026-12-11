@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator';
 import { useEffect, useState } from 'preact/hooks';
-import type { Role, SyncClient } from '../app/sync';
+import type { ClaudeConnection, Role, SyncClient } from '../app/sync';
 import { formatFamilyKey } from '../core/sync';
 
 export function useSync(s: SyncClient): void {
@@ -190,6 +190,7 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
           <p class="muted small">Anyone with this link can see and change the progress. Share it only with your own devices.</p>
         </div>
       )}
+      <ClaudeAccess s={s} flash={flash} />
       <h3>Stop syncing</h3>
       <div class="btns">
         <button
@@ -217,6 +218,65 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
           }}
         >
           Delete server copy
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Claude connector: its URL, the connections it has, and "Revoke all". */
+function ClaudeAccess({ s, flash }: { s: SyncClient; flash: (m: string) => void }) {
+  const [list, setList] = useState<ClaudeConnection[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () =>
+    s.claudeAccess().then(
+      (l) => {
+        setList(l);
+        setErr(null);
+      },
+      (e: Error) => setErr(e.message),
+    );
+  useEffect(() => void load(), [s]);
+  const url = `${location.origin}/mcp`;
+  return (
+    <div data-testid="claude-access">
+      <h3>Claude access</h3>
+      <p class="small">
+        Claude can read progress and change settings when you add this as a custom connector: <code>{url}</code>. It asks for the family code once. It can never record answers or change practice history.
+      </p>
+      <p class="small" data-testid="claude-connections">
+        {err
+          ? `Couldn’t check: ${err}`
+          : list === null
+            ? 'Checking…'
+            : list.length === 0
+              ? 'No Claude connections.'
+              : `${list.length} connection${list.length > 1 ? 's' : ''}: ${list
+                  .map((c) => `${c.client} (${c.scope.includes('progress:write') ? 'read and change' : 'read only'}, since ${new Date(c.createdAt).toLocaleDateString()})`)
+                  .join('; ')}`}
+      </p>
+      <div class="btns">
+        <button
+          type="button"
+          class="btn danger"
+          disabled={busy}
+          data-testid="claude-revoke"
+          onClick={async () => {
+            if (!confirm('Revoke all Claude access to this family? Claude will need the family code again to reconnect.')) return;
+            setBusy(true);
+            try {
+              const n = await s.revokeClaudeAccess();
+              flash(n ? `Revoked ${n} Claude connection${n > 1 ? 's' : ''}.` : 'No Claude connections to revoke.');
+              await load();
+            } catch (e) {
+              flash(`Revoke failed: ${(e as Error).message}`);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Revoke all Claude access
         </button>
       </div>
     </div>

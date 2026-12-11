@@ -1,16 +1,10 @@
-// Cloudflare Worker entry: /api/* goes to the sync handler, everything else
-// to the static app (see wrangler.toml [assets]).
-import { handle, type Db } from './handler';
-
-interface Env {
-  DB: Db;
-  ASSETS: { fetch(req: Request): Promise<Response> };
-}
+// Cloudflare Worker entry. Routing lives in app.ts: the MCP endpoint and its
+// OAuth flow, the sync API (/api/*), and the static app (see wrangler.toml
+// [assets]) for everything else.
+import { app, type AppEnv } from './app';
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
-    const url = new URL(req.url);
-    if (url.pathname.startsWith('/api/')) return handle(req, env.DB);
-    return env.ASSETS.fetch(req);
+  fetch(req: Request, env: AppEnv, ctx: { waitUntil(p: Promise<unknown>): void; passThroughOnException(): void }): Promise<Response> {
+    return app(req, env, ctx);
   },
 };

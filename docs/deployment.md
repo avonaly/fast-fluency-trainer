@@ -4,9 +4,9 @@
 
 | Item | Value |
 | --- | --- |
-| Hosting | Cloudflare Workers, with static assets and the API in one Worker |
+| Hosting | Cloudflare Workers, with static assets, the sync API and the MCP server (with its OAuth) in one Worker |
 | Worker name | `fast-fluency-trainer` (must equal `name` in `wrangler.toml`) |
-| URL | https://fast-fluency-trainer.avonaly.workers.dev |
+| URL | https://fast-fluency-trainer.avonaly.workers.dev (MCP: `/mcp`) |
 | Database | D1 `number-facts`, binding `DB`, id in `wrangler.toml` |
 | Preview database | D1 `number-facts-preview`, used by preview builds (`[[previews.d1_databases]]` in `wrangler.toml`) |
 | CI/CD | Cloudflare Workers Builds, connected to GitHub `avonaly/fast-fluency-trainer` |
@@ -27,6 +27,7 @@ The Workers Builds settings live in the Cloudflare dashboard, under Workers & Pa
 4. If the release adds a file in `worker/migrations/`, apply the migration **before** merging (see below).
 5. Check:
    - `https://<app-url>/api/health` returns `{"ok":true}`.
+   - `https://<app-url>/.well-known/oauth-protected-resource/mcp` names `https://<app-url>/mcp`, and an unauthenticated `POST /mcp` answers `401` with a `WWW-Authenticate` header.
    - In the app's parent view, *This device → App build* shows the new build number and commit after the app has been relaunched. Updates apply on the next launch, or with *Update now*. A preview build also names its branch there.
 6. Optionally tag the release with its build number, e.g. `git tag build-12 && git push origin build-12`.
 
@@ -55,6 +56,25 @@ Workers Builds' auto-generated token has no D1 permission, so migrations are app
 | Migration | Production | Preview |
 | --- | --- | --- |
 | `0001_init.sql` | 2026-12-10 | 2026-12-10 |
+| `0002_oauth.sql` | not yet | not yet |
+
+## MCP server and OAuth
+
+The MCP endpoint and its OAuth flow run in the same Worker; nothing extra is deployed.
+
+- `wrangler.toml` routes `/mcp`, `/oauth/*` and `/.well-known/oauth-*` to the Worker before static assets (`run_worker_first`), and sets the `global_fetch_strictly_public` compatibility flag, which the OAuth library needs to fetch Client ID Metadata Documents safely.
+- OAuth records live in the `oauth_kv` table of the same D1 database (migration `0002_oauth.sql`), so there is no KV namespace and no new binding or `[previews]` entry. Until the migration is applied to a database, the discovery metadata works but client registration and sign-in fail with a server error ("no such table: oauth_kv").
+- Each origin is its own OAuth issuer and resource. A connector added for a preview URL only works on that preview, with the preview's database.
+- To try a preview in Claude, add a custom connector with `https://<preview-url>/mcp` and a family code created on that preview.
+- Expired OAuth records are deleted as new ones are written. No Cron Trigger is needed.
+- `@cloudflare/workers-oauth-provider` imports `cloudflare:workers`, which only exists in the Workers runtime. Tests alias it to `worker/dev/cloudflare-workers.ts` (`vitest.config.ts`) and `npm run serve` loads `worker/dev/cf-loader.mjs`.
+
+To try the real runtime locally:
+
+```sh
+npx wrangler d1 migrations apply number-facts --local
+npm run build && npx wrangler dev
+```
 
 ## Rollback
 
@@ -81,13 +101,15 @@ Workers Builds' auto-generated token has no D1 permission, so migrations are app
 | A build fails at the deploy step with "Authentication error [code: 10000]" and then "Invalid access token [code: 9109]" | The build token was deleted or revoked. Regenerate it under Settings → Build → API token. That fixes production, but **each branch with preview builds has its own hidden trigger, which keeps the settings from its first preview build** (token *and* build command). The dashboard doesn't show it, and turning previews off and on doesn't reset it. To fix it: take `trigger.trigger_uuid` from one of the branch's builds (`GET /accounts/<account>/builds/builds/<build uuid>`), then `PATCH /accounts/<account>/builds/triggers/<trigger uuid>` with the new `build_token_uuid` (and `build_command`). The same applies when you change the preview build command for branches that already exist. The build log's "Executing user build command" line shows the settings a build actually used. |
 | A preview build fails with "Your Wrangler configuration is missing a `previews` block" | `wrangler preview` needs preview-safe bindings for every resource. Add or keep a `[[previews.<type>]]` entry in `wrangler.toml` for each binding (today only D1), pointing at preview resources. |
 | The Workers Builds API answers "Invalid token" (code 12006) | It only accepts **user** API tokens, not account-owned ones. Use a user token (My Profile → API Tokens) to read build logs from the API, or read them in the dashboard. |
+| Claude says it couldn't connect, or `/oauth/register` answers 500 | Migration `0002_oauth.sql` is missing on that database. Apply it (see *Database migrations*). |
+| Claude connects but every tool says the family has no settings | The family was created but no device has synced settings yet. Open the app on a synced device. |
 | A joining device says "No family with that code" | Mistyped code, or the family was deleted. Copy the link again from a synced device (*Add a device…*). |
 
 ## Local runs
 
 | Command | What it runs |
 | --- | --- |
-| `npm run serve` | `dist/` and the API on Node + SQLite, at http://localhost:8787 |
+| `npm run serve` | `dist/`, the API and the MCP server on Node + SQLite, at http://localhost:8787 |
 | `npx wrangler d1 migrations apply number-facts --local && npx wrangler dev` | The real Workers runtime with a local D1 |
 | `npm run build && npm run db:migrate && npm run deploy` | A manual deploy, without GitHub |
 

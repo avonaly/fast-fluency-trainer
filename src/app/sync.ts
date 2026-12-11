@@ -21,6 +21,12 @@ export interface SyncStatus {
   pending: number;
 }
 
+export interface ClaudeConnection {
+  client: string;
+  scope: string[];
+  createdAt: string;
+}
+
 export class SyncError extends Error {
   constructor(
     message: string,
@@ -172,6 +178,34 @@ export class SyncClient {
     });
     if (!r.ok) throw new SyncError(`Server said ${r.status}`, r.status);
     await this.leave();
+  }
+
+  /** Claude (MCP connector) connections to this family's data on the server. */
+  async claudeAccess(): Promise<ClaudeConnection[]> {
+    const body = (await this.familyCall('GET')) as { connections: ClaudeConnection[] };
+    return body.connections;
+  }
+
+  /** Revoke every Claude connection to this family. Returns how many were revoked. */
+  async revokeClaudeAccess(): Promise<number> {
+    const body = (await this.familyCall('DELETE')) as { revoked: number };
+    return body.revoked;
+  }
+
+  private async familyCall(method: string): Promise<unknown> {
+    if (!this.config) throw new SyncError('Sync is off.');
+    let r: Response;
+    try {
+      r = await this.fetchFn(new URL('claude-access', this.absBase()).href, {
+        method,
+        headers: { authorization: `Bearer ${this.config.key}` },
+      });
+    } catch {
+      throw new SyncError('Offline: try again when the connection is back.');
+    }
+    const body = (await r.json().catch(() => ({}))) as { error?: string };
+    if (!r.ok) throw new SyncError(body.error ?? `Server said ${r.status}`, r.status);
+    return body;
   }
 
   /** After restoring a backup: push everything again and pull everything. */

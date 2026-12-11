@@ -9,13 +9,14 @@
     "test": "TZ=America/New_York vitest run",
     "e2e": "node e2e/run.mjs",
     "typecheck": "tsc --noEmit",
-    "serve": "tsx worker/dev/server.ts",
+    "serve": "tsx --import ./worker/dev/cf-loader.mjs worker/dev/server.ts",
     "deploy": "wrangler deploy",
     "build:ci": "npm test && npm run build",
     "db:migrate": "wrangler d1 migrations apply number-facts --remote",
     "db:migrate:preview": "wrangler d1 migrations apply number-facts-preview --remote --config wrangler.preview-db.toml"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.4.2",
     "idb": "^8.0.4",
     "preact": "^11.3.0",
     "qrcode-generator": "^2.0.4",

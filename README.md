@@ -23,6 +23,18 @@ A small, local-first PWA that drills a child on arithmetic facts (times tables 2
 - Anyone with the family link can see and change the progress, so share it only between your own devices. *Delete server copy* erases the family's data from the server, and each device keeps its own copy.
 - With sync on and working, the 14-day backup reminder is not shown. Exporting a backup is still possible.
 
+**Claude (optional):** with sync on, Claude can read the progress and change settings through a custom connector (an MCP server in the same Worker).
+
+1. In Claude, open **Settings → Connectors** and choose **Add custom connector**. On a Team or Enterprise plan an owner may have to add it for the organization first.
+2. Name it *Number Facts* and enter the URL `https://fast-fluency-trainer.avonaly.workers.dev/mcp`. Leave the advanced OAuth fields empty: Claude registers itself.
+3. Choose **Connect**. A Number Facts page opens and asks for the **family link or code** (parent view → *Sync between devices* → *Add a device…*). It shows which app is asking and where access goes, and what it may do. *See progress* is always granted. *Change settings* is ticked by default: untick it for read-only access. Then tap **Allow**.
+4. Ask Claude things like "Which times-table facts is she slowest on?", "What's due tomorrow?" or "Give her 4 new facts a day and suspend the 12s for now".
+
+- Claude can read per-fact and per-family progress (accuracy, answer times, FSRS stability, due dates), practice sessions, what is due, unlocks, settings and decks. It can change new facts per day, session limits, deck order and per-deck settings, unlock and suspend families and facts, and add or update custom decks. It can never record answers or change practice history.
+- Changes reach each device at its next sync, like a change made on another device.
+- The code is checked once and not stored; the connection is tied to that family. It lasts while Claude uses it and ends after 60 days unused.
+- **Revoke all Claude access** in the parent view (under *Sync between devices*) ends every Claude connection to the family at once. Claude then needs the code again. *Delete server copy* also ends them.
+
 **Reminders:** the app sends no notifications. Use an iOS Reminder or alarm for the daily session.
 
 ## How practice works
@@ -64,15 +76,15 @@ npm run dev         # local dev server (no service worker)
 npm test            # unit tests (Vitest, fake clock, fake IndexedDB, run in a DST time zone)
 npm run build       # type-check + production build into dist/
 npm run e2e         # Playwright browser test against the built app (mobile viewport), incl. two-device sync
-npm run serve       # dist/ + the sync API on http://localhost:8787 (Node + SQLite stand-in for the Worker)
+npm run serve       # dist/, the sync API and the MCP server on http://localhost:8787 (Node + SQLite stand-in for the Worker)
 ```
 
-For the dev server to sync, run `npm run serve` alongside `npm run dev`. Vite proxies `/api` to it.
+For the dev server to sync, run `npm run serve` alongside `npm run dev`. Vite proxies `/api` to it. To try the MCP server locally, point an MCP client (for example the MCP Inspector) at `http://localhost:8787/mcp`.
 
 Before pushing, run `npm test`, `npm run build` and `npm run e2e`.
 
 ## Documentation
 
-- [docs/architecture.md](docs/architecture.md): code layout, data model, sync design and API, and the main design decisions.
+- [docs/architecture.md](docs/architecture.md): code layout, data model, sync design and API, the MCP server and its OAuth, and the main design decisions.
 - [docs/deployment.md](docs/deployment.md): how the live app is hosted and released, database migrations, rollback and troubleshooting.
 - [CHANGELOG.md](CHANGELOG.md): what changed in each build.

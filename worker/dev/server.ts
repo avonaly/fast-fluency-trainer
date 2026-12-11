@@ -1,10 +1,11 @@
-// Local stand-in for the Cloudflare Worker: serves dist/ and the sync API
-// over Node's SQLite. Used by `npm run serve` and the browser test.
-//   PORT=8787 DB=./local.sqlite npx tsx worker/dev/server.ts
+// Local stand-in for the Cloudflare Worker: serves dist/, the sync API and
+// the MCP endpoint with its OAuth flow over Node's SQLite. Used by
+// `npm run serve` and the browser test.
+//   PORT=8787 DB=./local.sqlite npm run serve
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { handle } from '../src/handler';
+import { app, isOAuthPath } from '../src/app';
 import { sqliteDb } from './sqliteDb';
 
 const port = Number(process.env.PORT ?? 8787);
@@ -23,15 +24,21 @@ const types: Record<string, string> = {
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://localhost:${port}`);
   try {
-    if (url.pathname.startsWith('/api/')) {
+    if (url.pathname.startsWith('/api/') || isOAuthPath(url.pathname)) {
       const chunks: Buffer[] = [];
       for await (const c of req) chunks.push(c as Buffer);
       const body = chunks.length ? Buffer.concat(chunks) : undefined;
-      const r = await handle(
-        new Request(url, { method: req.method, headers: req.headers as Record<string, string>, body: req.method === 'GET' ? undefined : body }),
-        db,
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+      const r = await app(
+        new Request(url, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body, redirect: 'manual' }),
+        { DB: db },
+        { waitUntil: () => undefined, passThroughOnException: () => undefined },
       );
-      res.writeHead(r.status, Object.fromEntries(r.headers));
+      const out: Record<string, string | string[]> = Object.fromEntries(r.headers);
+      const cookies = r.headers.getSetCookie();
+      if (cookies.length) out['set-cookie'] = cookies;
+      res.writeHead(r.status, out);
       res.end(Buffer.from(await r.arrayBuffer()));
       return;
     }

@@ -15,7 +15,7 @@ const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 // The local stand-in for the Cloudflare Worker: dist/ + the sync API over SQLite.
-const server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'worker/dev/server.ts'], {
+const server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', '--import', './worker/dev/cf-loader.mjs', 'worker/dev/server.ts'], {
   stdio: 'pipe',
   detached: true, // own process group, so the whole tree can be stopped
   env: { ...process.env, PORT: String(PORT), NODE_NO_WARNINGS: '1' },
@@ -317,6 +317,53 @@ try {
       assert.equal(await pp.locator('[data-testid="grid-mul"] td.s-learning').count(), 4);
     });
     if (SHOTS) await pp.screenshot({ path: `${SHOTS}/parent-device.png` });
+
+    await step('Claude connector: consent with the family code, read progress, then Revoke all in the parent view', async () => {
+      const base = new globalThis.URL(URL).origin;
+      // A loopback callback nobody listens on: the redirect never leaves this machine.
+      const CB = 'http://127.0.0.1:9/callback';
+      const reg = await (await fetch(`${base}/oauth/register`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ client_name: 'Claude', redirect_uris: [CB], token_endpoint_auth_method: 'none' }),
+      })).json();
+      const verifier = 'v'.repeat(50);
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      const challenge = Buffer.from(digest).toString('base64url');
+      const ctx = await browser.newContext();
+      const page = await ctx.newPage();
+      const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: CB, code_challenge: challenge, code_challenge_method: 'S256', state: 'e2e', scope: 'progress:read' });
+      await page.goto(`${base}/oauth/authorize?${q}`);
+      await page.getByLabel('Family link or code').fill('aaaa-bbbb-cccc-dddd-eeee-ffff-gg');
+      await page.getByRole('button', { name: 'Allow' }).click();
+      await page.getByText('wasn’t recognised').waitFor();
+      await page.getByText('an app on your computer').waitFor(); // loopback warning
+      await page.getByLabel('Family link or code').fill(code);
+      const [cbReq] = await Promise.all([
+        page.waitForRequest((r) => r.url().startsWith(CB)),
+        page.getByRole('button', { name: 'Allow' }).click(),
+      ]);
+      const cb = new globalThis.URL(cbReq.url());
+      assert.equal(cb.searchParams.get('state'), 'e2e');
+      const tok = await (await fetch(`${base}/oauth/token`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'authorization_code', code: cb.searchParams.get('code'), redirect_uri: CB, client_id: reg.client_id, code_verifier: verifier }),
+      })).json();
+      assert.equal(tok.scope, 'progress:read progress:write');
+      const mcp = (t) => fetch(`${base}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_overview', arguments: {} } }) });
+      const ov = await (await mcp(tok.access_token)).json();
+      assert.equal(ov.result.structuredContent.reviewsLast7Days, 4); // same as the parent's phone shows
+      await ctx.close();
+
+      await pp.reload();
+      await pp.getByTestId('parent').waitFor();
+      await pp.getByText(/1 connection: Claude \(read and change/).waitFor();
+      pp.once('dialog', (d) => d.accept());
+      await pp.getByTestId('claude-revoke').tap();
+      await pp.getByText('No Claude connections.').waitFor();
+      assert.equal((await mcp(tok.access_token)).status, 401);
+    });
 
     await step('a mistyped code is refused clearly', async () => {
       const other = await browser.newContext({ ...devices['Pixel 7'] });

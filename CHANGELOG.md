@@ -6,6 +6,15 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+### Added
+- **Claude connector.** The Worker now serves a remote MCP server at `/mcp`, so Claude can be added as a custom connector. Claude can read per-fact and per-family progress (accuracy, answer times, FSRS stability, due dates), practice sessions, what is due, unlocks, settings and decks. With permission it can change new facts per day, session limits, deck order and per-deck settings, unlock and suspend families and facts, and add or update custom decks. Changes reach devices through the normal sync. Claude can never record answers or change practice history.
+- Connecting uses OAuth 2.1 with PKCE (`@cloudflare/workers-oauth-provider`): metadata discovery, dynamic client registration, and a consent page that asks for the family code once, checks the family exists and shows what is granted. Only the code's hash is kept, in the grant.
+- **Revoke all Claude access** in the parent view, under *Sync between devices*, with a list of current connections. *Delete server copy* also revokes them.
+
+### Deployment
+- New migration `worker/migrations/0002_oauth.sql` (table `oauth_kv` for OAuth records). Apply it to the preview and production databases before merging.
+- `wrangler.toml`: the Worker now runs first for `/mcp`, `/oauth/*` and `/.well-known/oauth-*`, and sets the `global_fetch_strictly_public` compatibility flag.
+
 ## Build 15 - 2026-12-11
 
 ### Added
