@@ -9,12 +9,12 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 ## Build 20 - 2026-12-11
 
 ### Added
-- **Claude connector.** The Worker now serves a remote MCP server at `/mcp`, so Claude can be added as a custom connector. Claude can read per-fact and per-family progress (accuracy, answer times, FSRS stability, due dates), practice sessions, what is due, unlocks, settings and decks. With permission it can change new facts per day, session limits, deck order and per-deck settings, unlock and suspend families and facts, and add or update custom decks. Changes reach devices through the normal sync. Claude can never record answers or change practice history.
+- **AI assistant connector.** The Worker now serves a remote MCP server at `/mcp`, so an AI assistant (Claude, for example) can be added as a custom connector. The assistant can read per-fact and per-family progress (accuracy, answer times, FSRS stability, due dates), practice sessions, what is due, unlocks, settings and decks. With permission it can change new facts per day, session limits, deck order and per-deck settings, unlock and suspend families and facts, and add or update custom decks. Changes reach devices through the normal sync. Claude can never record answers or change practice history.
 - Connecting uses OAuth 2.1 with PKCE (`@cloudflare/workers-oauth-provider`): metadata discovery, dynamic client registration, and a consent page that asks for the family code once, checks the family exists and shows what is granted. Only the code's hash is kept, in the grant.
-- **Revoke all Claude access** in the parent view, under *Sync between devices*, with a list of current connections. *Delete server copy* also revokes them.
+- **Revoke all assistant access** in the parent view, under *Sync between devices*, with a list of current connections. *Delete server copy* also revokes them.
 
 ### Fixed
-- The Claude sign-in page showed the "Add to Home Screen first" screen on devices that had opened the app before: the service worker answered `/oauth/*`, `/mcp` and `/.well-known/*` with the app. It now leaves those to the Worker.
+- The assistant sign-in page showed the "Add to Home Screen first" screen on devices that had opened the app before: the service worker answered `/oauth/*`, `/mcp` and `/.well-known/*` with the app. It now leaves those to the Worker.
 
 ### Deployment
 - OAuth records are stored in two new Workers KV namespaces, `fast-fluency-trainer-oauth` (production) and `fast-fluency-trainer-oauth-preview` (previews), bound as `OAUTH_KV` in `wrangler.toml`. They are already created; there is no migration.

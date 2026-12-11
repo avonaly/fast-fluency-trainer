@@ -224,7 +224,7 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
   );
 }
 
-/** Claude connector: its URL, the connections it has, and "Revoke all". */
+/** AI assistant connector (MCP): its URL, the connections it has, and "Revoke all". */
 function ClaudeAccess({ s, flash }: { s: SyncClient; flash: (m: string) => void }) {
   const [list, setList] = useState<ClaudeConnection[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -241,9 +241,9 @@ function ClaudeAccess({ s, flash }: { s: SyncClient; flash: (m: string) => void 
   const url = `${location.origin}/mcp`;
   return (
     <div data-testid="claude-access">
-      <h3>Claude access</h3>
+      <h3>AI assistant access</h3>
       <p class="small">
-        Claude can read progress and change settings when you add this as a custom connector: <code>{url}</code>. It asks for the family code once. It can never record answers or change practice history.
+        An AI assistant can read progress and change settings when you add this as a custom MCP connector: <code>{url}</code>. It asks for the family code once. It can never record answers or change practice history.
       </p>
       <p class="small" data-testid="claude-connections">
         {err
@@ -251,7 +251,7 @@ function ClaudeAccess({ s, flash }: { s: SyncClient; flash: (m: string) => void 
           : list === null
             ? 'Checking…'
             : list.length === 0
-              ? 'No Claude connections.'
+              ? 'No assistant connections.'
               : `${list.length} connection${list.length > 1 ? 's' : ''}: ${list
                   .map((c) => `${c.client} (${c.scope.includes('progress:write') ? 'read and change' : 'read only'}, since ${new Date(c.createdAt).toLocaleDateString()})`)
                   .join('; ')}`}
@@ -263,11 +263,11 @@ function ClaudeAccess({ s, flash }: { s: SyncClient; flash: (m: string) => void 
           disabled={busy}
           data-testid="claude-revoke"
           onClick={async () => {
-            if (!confirm('Revoke all Claude access to this family? Claude will need the family code again to reconnect.')) return;
+            if (!confirm('Revoke all assistant access to this family? An assistant will need the family code again to reconnect.')) return;
             setBusy(true);
             try {
               const n = await s.revokeClaudeAccess();
-              flash(n ? `Revoked ${n} Claude connection${n > 1 ? 's' : ''}.` : 'No Claude connections to revoke.');
+              flash(n ? `Revoked ${n} assistant connection${n > 1 ? 's' : ''}.` : 'No assistant connections to revoke.');
               await load();
             } catch (e) {
               flash(`Revoke failed: ${(e as Error).message}`);
@@ -276,7 +276,7 @@ function ClaudeAccess({ s, flash }: { s: SyncClient; flash: (m: string) => void 
             }
           }}
         >
-          Revoke all Claude access
+          Revoke all assistant access
         </button>
       </div>
     </div>

@@ -66,7 +66,7 @@ The MCP endpoint and its OAuth flow run in the same Worker; nothing extra is dep
 - `wrangler.toml` routes `/mcp`, `/oauth/*` and `/.well-known/oauth-*` to the Worker before static assets (`run_worker_first`), and sets the `global_fetch_strictly_public` compatibility flag, which the OAuth library needs to fetch Client ID Metadata Documents safely.
 - OAuth records live in the Workers KV namespaces above (binding `OAUTH_KV`); previews use the preview namespace, so test connections never touch production. Records expire by themselves. If a namespace is deleted, create a new one (`npx wrangler kv namespace create <name>`), put its id in `wrangler.toml` and deploy. Existing Claude connections stop working and must be added again; family data is not affected.
 - Each origin is its own OAuth issuer and resource. A connector added for a preview URL only works on that preview, with the preview's database.
-- To try a preview in Claude, add a custom connector with `https://<preview-url>/mcp` and a family code created on that preview.
+- To try a preview in an MCP client such as Claude, add a custom connector with `https://<preview-url>/mcp` and a family code created on that preview.
 - Expired OAuth records are deleted as new ones are written. No Cron Trigger is needed.
 - `@cloudflare/workers-oauth-provider` imports `cloudflare:workers`, which only exists in the Workers runtime. Tests alias it to `worker/dev/cloudflare-workers.ts` (`vitest.config.ts`) and `npm run serve` loads `worker/dev/cf-loader.mjs`.
 
@@ -102,7 +102,7 @@ npm run build && npx wrangler dev
 | A build fails at the deploy step with "Authentication error [code: 10000]" and then "Invalid access token [code: 9109]" | The build token was deleted or revoked. Regenerate it under Settings → Build → API token. That fixes production, but **each branch with preview builds has its own hidden trigger, which keeps the settings from its first preview build** (token *and* build command). The dashboard doesn't show it, and turning previews off and on doesn't reset it. To fix it: take `trigger.trigger_uuid` from one of the branch's builds (`GET /accounts/<account>/builds/builds/<build uuid>`), then `PATCH /accounts/<account>/builds/triggers/<trigger uuid>` with the new `build_token_uuid` (and `build_command`). The same applies when you change the preview build command for branches that already exist. The build log's "Executing user build command" line shows the settings a build actually used. |
 | A preview build fails with "Your Wrangler configuration is missing a `previews` block" | `wrangler preview` needs preview-safe bindings for every resource. Add or keep a `[[previews.<type>]]` entry in `wrangler.toml` for each binding (today D1 and KV), pointing at preview resources. |
 | The Workers Builds API answers "Invalid token" (code 12006) | It only accepts **user** API tokens, not account-owned ones. Use a user token (My Profile → API Tokens) to read build logs from the API, or read them in the dashboard. |
-| Claude connects but every tool says the family has no settings | The family was created but no device has synced settings yet. Open the app on a synced device. |
+| An assistant connects but every tool says the family has no settings | The family was created but no device has synced settings yet. Open the app on a synced device. |
 | A joining device says "No family with that code" | Mistyped code, or the family was deleted. Copy the link again from a synced device (*Add a device…*). |
 
 ## Local runs

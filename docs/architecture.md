@@ -11,7 +11,7 @@
 │      storage/ (IndexedDB)     │                │  /mcp, /oauth/*,           │
 └───────────────────────────────┘                │  /.well-known/oauth-*      │
                                                  │        → OAuth + MCP       │
- Claude (custom connector)   OAuth 2.1 + MCP     │  else   → static dist/     │
+ AI assistant (MCP client)   OAuth 2.1 + MCP     │  else   → static dist/     │
  ─────────────────────────────────────────────▶  │  D1 "number-facts"         │
                                                  └────────────────────────────┘
 ```
@@ -72,7 +72,7 @@ The first device to turn on sync stamps all its settings, so its values become t
 | `POST /api/sync` | Header `Authorization: Bearer <family key>`. Body `{cursor, events[], settings, settingsClock, decks[], create?}`. | `{events, cursor, hasMore, settings, settingsClock, decks}`. `events` holds the events after `cursor`, at most 5000. |
 | `DELETE /api/family` | Header `Authorization: Bearer <family key>`. | Erases the family's data. |
 | `GET /api/health` | No authentication. | `{"ok": true}` |
-| `GET /api/claude-access` | Header `Authorization: Bearer <family key>`. | `{connections: [{client, scope, createdAt}]}`: the family's Claude (OAuth) grants. |
+| `GET /api/claude-access` | Header `Authorization: Bearer <family key>`. | `{connections: [{client, scope, createdAt}]}`: the family's assistant (OAuth) grants. |
 | `DELETE /api/claude-access` | Header `Authorization: Bearer <family key>`. | `{revoked: n}`: revokes them all. `DELETE /api/family` also revokes them. |
 
 Status codes:
@@ -89,9 +89,9 @@ Storage (D1, `worker/migrations/0001_init.sql`):
 
 **Security model:** the family key is 130 random bits, shared by link, QR code or code. Whoever has it can read and write that family's data. There are no accounts. The data holds no names, only card ids, answers, timings and settings.
 
-## MCP server (Claude connector)
+## MCP server (AI assistant connector)
 
-The Worker serves a remote MCP server at `/mcp` so Claude, added as a custom connector, can read one family's progress and change its settings.
+The Worker serves a remote MCP server at `/mcp` so an AI assistant (any MCP client with OAuth support, such as Claude), added as a custom connector, can read one family's progress and change its settings.
 
 **Transport:** Streamable HTTP, stateless. Each JSON-RPC request is a `POST` answered with a JSON body (no SSE stream, no session id). `GET` is `405`. Supported protocol versions: 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05. The JSON-RPC layer is ours (`worker/src/mcp.ts`), about a hundred lines, rather than the MCP SDK: the server needs only `initialize`, `ping`, `tools/list` and `tools/call`, and the SDK's default JSON-Schema validator compiles code at runtime, which Workers forbid.
 
@@ -118,9 +118,9 @@ The provider is built per origin, because a resource URL must be absolute and pr
 - Grant `props` encrypted with AES-GCM, under a key wrapped by the token itself, so they can't be read from storage alone.
 - Grant `userId` and `metadata` in clear, to list and revoke grants. Here `userId` is the family id hash and `metadata` is empty.
 
-Lifetimes: access tokens last 1 hour. A grant ends 60 days after its last refresh (`refreshTokenTTL` and `refreshTokenIdleTTL`), so it lasts while Claude uses it.
+Lifetimes: access tokens last 1 hour. A grant ends 60 days after its last refresh (`refreshTokenTTL` and `refreshTokenIdleTTL`), so it lasts while the assistant uses it.
 
-**Revoking:** revocation takes effect at once where it is made, but a revoked token may keep working for up to about 60 seconds at other Cloudflare locations (KV caching). `GET /api/claude-access` (family key as bearer) lists the family's grants with the client name and scope, and `DELETE` revokes them all through the library's `listUserGrants` and `revokeGrant`. The parent view shows the list and a *Revoke all Claude access* button. `DELETE /api/family` revokes them too. A tool call also checks that the family still exists.
+**Revoking:** revocation takes effect at once where it is made, but a revoked token may keep working for up to about 60 seconds at other Cloudflare locations (KV caching). `GET /api/claude-access` (family key as bearer) lists the family's grants with the client name and scope, and `DELETE` revokes them all through the library's `listUserGrants` and `revokeGrant`. The parent view shows the list and a *Revoke all assistant access* button. `DELETE /api/family` revokes them too. A tool call also checks that the family still exists.
 
 **Tools** (`worker/src/mcp.ts`). Read tools need `progress:read`; edit tools need `progress:read` and `progress:write`.
 
@@ -162,7 +162,7 @@ These depart from, or fill gaps in, the original spec. Each is backed by tests i
 11. **Lighthouse's PWA category no longer exists.** The browser test checks installability (manifest, icons, iOS tags, service worker, offline start) directly instead.
 12. **The MCP server lives in the same Worker and database.** One deploy, one origin for the app, the API, OAuth and MCP, and previews get the whole stack with their own data.
 13. **OAuth storage is Workers KV.** It is the library's supported storage. The cost is eventual consistency: a revoked token can keep working for up to about a minute at other locations, which is acceptable for read and edit access to practice settings. Previews use their own namespace so test grants never mix with production.
-14. **Claude is bound to a family by its key, checked once.** There are no accounts, so the family key is the identity. Only its hash is stored, in the grant.
+14. **An assistant is bound to a family by its key, checked once.** There are no accounts, so the family key is the identity. Only its hash is stored, in the grant.
 15. **Remote edits are settings changes, never events.** They go through the same per-field clock and merge as a device's change, so they can't rewrite history and every device converges.
 
 ## Appearance and safe areas

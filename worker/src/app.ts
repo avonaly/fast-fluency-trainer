@@ -8,7 +8,7 @@
 //   /oauth/register                         RFC 7591 client registration (library)
 //   /oauth/token                            token, refresh, revocation  (library)
 //   /oauth/authorize                        consent page: asks for the family key (ours)
-//   /api/claude-access                      list / revoke Claude's grants (family key)
+//   /api/claude-access                      list / revoke assistant grants (family key)
 //   /api/*                                  sync API (handler.ts)
 //   everything else                         static app
 import {
@@ -79,7 +79,7 @@ function providerOptions(origin: string, opts: AppOptions): OAuthProviderOptions
     clientIdMetadataDocumentEnabled: true,
     accessTokenTTL: 3600,
     // A connection lasts while it is used; 60 idle days end it. "Revoke all
-    // Claude access" in the parent view ends it at once.
+    // assistant access" in the parent view ends it at once.
     refreshTokenTTL: 60 * DAY,
     refreshTokenIdleTTL: 60 * DAY,
   };
@@ -140,7 +140,7 @@ async function revokeAll(oauth: OAuthHelpers, fid: string): Promise<number> {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
-/** GET: Claude connections of this family. DELETE: revoke them all. Authenticated by the family key. */
+/** GET: assistant connections of this family. DELETE: revoke them all. Authenticated by the family key. */
 async function claudeAccess(req: Request, db: Db, oauth: OAuthHelpers): Promise<Response> {
   const fid = await keyOf(req);
   if (!fid) return json({ error: 'Missing or malformed family key.' }, 401);
@@ -212,7 +212,7 @@ ${error ? `<p class="box err">${esc(error)}</p>` : ''}
 <label><input type="checkbox" checked disabled> ${esc(SCOPE_TEXT[SCOPE_READ])}</label>
 <input type="hidden" name="scope" value="${SCOPE_READ}">
 <label><input type="checkbox" name="scope" value="${SCOPE_WRITE}" checked> ${esc(SCOPE_TEXT[SCOPE_WRITE])}</label>
-<p class="muted">It can never record answers or change practice history. You can end this at any time: parent view → <em>Sync between devices</em> → <em>Revoke all Claude access</em>.</p></div>
+<p class="muted">It can never record answers or change practice history. You can end this at any time: parent view → <em>Sync between devices</em> → <em>Revoke all assistant access</em>.</p></div>
 <p><button class="primary" name="decision" value="approve">Allow</button><button name="decision" value="deny">Deny</button></p>
 </form>`,
     headers,

@@ -318,7 +318,7 @@ try {
     });
     if (SHOTS) await pp.screenshot({ path: `${SHOTS}/parent-device.png` });
 
-    await step('Claude connector: consent with the family code, read progress, then Revoke all in the parent view', async () => {
+    await step('assistant connector: consent with the family code, read progress, then Revoke all in the parent view', async () => {
       const base = new globalThis.URL(URL).origin;
       // A loopback callback nobody listens on: the redirect never leaves this machine.
       const CB = 'http://127.0.0.1:9/callback';
@@ -361,7 +361,7 @@ try {
       await pp.getByText(/1 connection: Claude \(read and change/).waitFor();
       pp.once('dialog', (d) => d.accept());
       await pp.getByTestId('claude-revoke').tap();
-      await pp.getByText('No Claude connections.').waitFor();
+      await pp.getByText('No assistant connections.').waitFor();
       assert.equal((await mcp(tok.access_token)).status, 401);
     });
 
