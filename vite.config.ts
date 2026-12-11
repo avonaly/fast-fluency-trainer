@@ -4,6 +4,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // @ts-expect-error plain ESM helper without type declarations
 import { buildInfo, buildLabel } from './scripts/build-info.mjs';
+// @ts-expect-error plain ESM helper without type declarations
+import { navigateFallbackDenylist } from './scripts/sw-denylist.mjs';
 
 const build = buildInfo();
 console.log(`[build-info] ${buildLabel(build)} · ${build.commit} · ${build.branch}`);
@@ -47,7 +49,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: `${base}index.html`,
-        navigateFallbackDenylist: [/\/api\//],
+        navigateFallbackDenylist,
         cleanupOutdatedCaches: true,
       },
     }),
