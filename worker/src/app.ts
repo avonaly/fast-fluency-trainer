@@ -8,7 +8,7 @@
 //   /oauth/register                         RFC 7591 client registration (library)
 //   /oauth/token                            token, refresh, revocation  (library)
 //   /oauth/authorize                        consent page: asks for the family key (ours)
-//   /api/claude-access                      list / revoke assistant grants (family key)
+//   /api/assistant-access                      list / revoke assistant grants (family key)
 //   /api/*                                  sync API (handler.ts)
 //   everything else                         static app
 import {
@@ -101,7 +101,7 @@ export async function app(req: Request, env: AppEnv, ctx: Ctx, opts: AppOptions 
   const url = new URL(req.url);
   const inner = env as InnerEnv;
   const helpers = () => getOAuthApi(providerOptions(url.origin, opts), inner);
-  if (url.pathname === '/api/claude-access') return claudeAccess(req, env.DB, helpers());
+  if (url.pathname === '/api/assistant-access') return assistantAccess(req, env.DB, helpers());
   if (url.pathname.startsWith('/api/')) {
     const res = await handle(req, env.DB, opts.now);
     if (url.pathname.endsWith('/api/family') && req.method === 'DELETE' && res.ok) await revokeAll(helpers(), (await keyOf(req))!);
@@ -141,7 +141,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 /** GET: assistant connections of this family. DELETE: revoke them all. Authenticated by the family key. */
-async function claudeAccess(req: Request, db: Db, oauth: OAuthHelpers): Promise<Response> {
+async function assistantAccess(req: Request, db: Db, oauth: OAuthHelpers): Promise<Response> {
   const fid = await keyOf(req);
   if (!fid) return json({ error: 'Missing or malformed family key.' }, 401);
   if (!(await familyExists(db, fid))) return json({ error: 'No family with that code.' }, 404);

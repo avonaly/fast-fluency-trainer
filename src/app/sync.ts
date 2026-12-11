@@ -21,7 +21,7 @@ export interface SyncStatus {
   pending: number;
 }
 
-export interface ClaudeConnection {
+export interface AssistantConnection {
   client: string;
   scope: string[];
   createdAt: string;
@@ -180,14 +180,14 @@ export class SyncClient {
     await this.leave();
   }
 
-  /** Claude (MCP connector) connections to this family's data on the server. */
-  async claudeAccess(): Promise<ClaudeConnection[]> {
-    const body = (await this.familyCall('GET')) as { connections: ClaudeConnection[] };
+  /** AI assistant (MCP connector) connections to this family's data on the server. */
+  async assistantAccess(): Promise<AssistantConnection[]> {
+    const body = (await this.familyCall('GET')) as { connections: AssistantConnection[] };
     return body.connections;
   }
 
-  /** Revoke every Claude connection to this family. Returns how many were revoked. */
-  async revokeClaudeAccess(): Promise<number> {
+  /** Revoke every assistant connection to this family. Returns how many were revoked. */
+  async revokeAssistantAccess(): Promise<number> {
     const body = (await this.familyCall('DELETE')) as { revoked: number };
     return body.revoked;
   }
@@ -196,7 +196,7 @@ export class SyncClient {
     if (!this.config) throw new SyncError('Sync is off.');
     let r: Response;
     try {
-      r = await this.fetchFn(new URL('claude-access', this.absBase()).href, {
+      r = await this.fetchFn(new URL('assistant-access', this.absBase()).href, {
         method,
         headers: { authorization: `Bearer ${this.config.key}` },
       });

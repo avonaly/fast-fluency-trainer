@@ -360,7 +360,7 @@ try {
       await pp.getByTestId('parent').waitFor();
       await pp.getByText(/1 connection: Claude \(read and change/).waitFor();
       pp.once('dialog', (d) => d.accept());
-      await pp.getByTestId('claude-revoke').tap();
+      await pp.getByTestId('assistant-revoke').tap();
       await pp.getByText('No assistant connections.').waitFor();
       assert.equal((await mcp(tok.access_token)).status, 401);
     });

@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator';
 import { useEffect, useState } from 'preact/hooks';
-import type { ClaudeConnection, Role, SyncClient } from '../app/sync';
+import type { AssistantConnection, Role, SyncClient } from '../app/sync';
 import { formatFamilyKey } from '../core/sync';
 
 export function useSync(s: SyncClient): void {
@@ -190,7 +190,7 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
           <p class="muted small">Anyone with this link can see and change the progress. Share it only with your own devices.</p>
         </div>
       )}
-      <ClaudeAccess s={s} flash={flash} />
+      <AssistantAccess s={s} flash={flash} />
       <h3>Stop syncing</h3>
       <div class="btns">
         <button
@@ -225,12 +225,12 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
 }
 
 /** AI assistant connector (MCP): its URL, the connections it has, and "Revoke all". */
-function ClaudeAccess({ s, flash }: { s: SyncClient; flash: (m: string) => void }) {
-  const [list, setList] = useState<ClaudeConnection[] | null>(null);
+function AssistantAccess({ s, flash }: { s: SyncClient; flash: (m: string) => void }) {
+  const [list, setList] = useState<AssistantConnection[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const load = () =>
-    s.claudeAccess().then(
+    s.assistantAccess().then(
       (l) => {
         setList(l);
         setErr(null);
@@ -240,12 +240,12 @@ function ClaudeAccess({ s, flash }: { s: SyncClient; flash: (m: string) => void 
   useEffect(() => void load(), [s]);
   const url = `${location.origin}/mcp`;
   return (
-    <div data-testid="claude-access">
+    <div data-testid="assistant-access">
       <h3>AI assistant access</h3>
       <p class="small">
         An AI assistant can read progress and change settings when you add this as a custom MCP connector: <code>{url}</code>. It asks for the family code once. It can never record answers or change practice history.
       </p>
-      <p class="small" data-testid="claude-connections">
+      <p class="small" data-testid="assistant-connections">
         {err
           ? `Couldn’t check: ${err}`
           : list === null
@@ -261,12 +261,12 @@ function ClaudeAccess({ s, flash }: { s: SyncClient; flash: (m: string) => void 
           type="button"
           class="btn danger"
           disabled={busy}
-          data-testid="claude-revoke"
+          data-testid="assistant-revoke"
           onClick={async () => {
             if (!confirm('Revoke all assistant access to this family? An assistant will need the family code again to reconnect.')) return;
             setBusy(true);
             try {
-              const n = await s.revokeClaudeAccess();
+              const n = await s.revokeAssistantAccess();
               flash(n ? `Revoked ${n} assistant connection${n > 1 ? 's' : ''}.` : 'No assistant connections to revoke.');
               await load();
             } catch (e) {

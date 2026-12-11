@@ -240,7 +240,7 @@ describe('OAuth consent and tokens', () => {
 
 describe('Revoke all assistant access', () => {
   const access = (s: ReturnType<typeof server>, key: string | null, method = 'GET') =>
-    s.fetchApp('/api/claude-access', { method, headers: key ? { authorization: `Bearer ${key}` } : {} });
+    s.fetchApp('/api/assistant-access', { method, headers: key ? { authorization: `Bearer ${key}` } : {} });
 
   it('lists the family’s connections and revokes them all at once', async () => {
     const s = server();

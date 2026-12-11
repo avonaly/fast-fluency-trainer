@@ -72,8 +72,8 @@ The first device to turn on sync stamps all its settings, so its values become t
 | `POST /api/sync` | Header `Authorization: Bearer <family key>`. Body `{cursor, events[], settings, settingsClock, decks[], create?}`. | `{events, cursor, hasMore, settings, settingsClock, decks}`. `events` holds the events after `cursor`, at most 5000. |
 | `DELETE /api/family` | Header `Authorization: Bearer <family key>`. | Erases the family's data. |
 | `GET /api/health` | No authentication. | `{"ok": true}` |
-| `GET /api/claude-access` | Header `Authorization: Bearer <family key>`. | `{connections: [{client, scope, createdAt}]}`: the family's assistant (OAuth) grants. |
-| `DELETE /api/claude-access` | Header `Authorization: Bearer <family key>`. | `{revoked: n}`: revokes them all. `DELETE /api/family` also revokes them. |
+| `GET /api/assistant-access` | Header `Authorization: Bearer <family key>`. | `{connections: [{client, scope, createdAt}]}`: the family's assistant (OAuth) grants. |
+| `DELETE /api/assistant-access` | Header `Authorization: Bearer <family key>`. | `{revoked: n}`: revokes them all. `DELETE /api/family` also revokes them. |
 
 Status codes:
 - `401`: the family key is missing or malformed.
@@ -120,7 +120,7 @@ The provider is built per origin, because a resource URL must be absolute and pr
 
 Lifetimes: access tokens last 1 hour. A grant ends 60 days after its last refresh (`refreshTokenTTL` and `refreshTokenIdleTTL`), so it lasts while the assistant uses it.
 
-**Revoking:** revocation takes effect at once where it is made, but a revoked token may keep working for up to about 60 seconds at other Cloudflare locations (KV caching). `GET /api/claude-access` (family key as bearer) lists the family's grants with the client name and scope, and `DELETE` revokes them all through the library's `listUserGrants` and `revokeGrant`. The parent view shows the list and a *Revoke all assistant access* button. `DELETE /api/family` revokes them too. A tool call also checks that the family still exists.
+**Revoking:** revocation takes effect at once where it is made, but a revoked token may keep working for up to about 60 seconds at other Cloudflare locations (KV caching). `GET /api/assistant-access` (family key as bearer) lists the family's grants with the client name and scope, and `DELETE` revokes them all through the library's `listUserGrants` and `revokeGrant`. The parent view shows the list and a *Revoke all assistant access* button. `DELETE /api/family` revokes them too. A tool call also checks that the family still exists.
 
 **Tools** (`worker/src/mcp.ts`). Read tools need `progress:read`; edit tools need `progress:read` and `progress:write`.
 
