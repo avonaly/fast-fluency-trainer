@@ -42,7 +42,7 @@ Run `npm test`, `npm run build` and `npm run e2e` before proposing a merge to `m
 
 ## Workflow
 
-- Work on a feature branch. `main` is production. Every pushed branch gets a preview deployment, which uses the shared preview database and OAuth namespace (not production's), so you can check a change on a device before merging. A long-lived branch such as `mcp-staging` gives a stable preview URL (see `docs/deployment.md`).
+- Work on a feature branch. `main` is production. Every pushed branch gets a preview deployment, which uses the shared preview database and OAuth namespace (not production's), so you can check a change on a device before merging. The long-lived scratch branch `mcp-staging` (never merged to `main`) gives a stable preview URL (see `docs/deployment.md`).
 - Record user-visible changes in `CHANGELOG.md` under *Unreleased*. There is no version to bump. The app is identified by its **build number**: the number of commits in the built branch, computed by `scripts/build-info.mjs` at build time and shown in the parent view. When a release reaches `main`, retitle *Unreleased* as `Build <n> - <date>`, where `<n>` is `git rev-list --count HEAD` of the release commit, and start a new empty *Unreleased*.
 - Keep `main`'s history linear (fast-forward merges or rebase, never force-push), so build numbers keep going up.
 - Update `docs/architecture.md` when you change the data model, the sync API or a design decision. Update `docs/deployment.md` when you change hosting, the build or migrations.

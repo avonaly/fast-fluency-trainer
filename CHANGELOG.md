@@ -6,6 +6,15 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 24 - 2026-12-11
+
+### Changed
+- The connector is described as an AI assistant connector rather than Claude specifically: the parent view section is now *AI assistant access* with *Revoke all assistant access*, and the README and docs follow. Claude remains the worked example.
+- The list and revoke endpoint is now `/api/assistant-access` (was `/api/claude-access`). A device still running the previous build shows an error in that section until it updates.
+
+### Documentation
+- Previews share one preview database and OAuth namespace. A long-lived `mcp-staging` branch gives a stable preview URL for testing the connector.
+
 ## Build 20 - 2026-12-11
 
 ### Added
