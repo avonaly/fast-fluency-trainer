@@ -277,6 +277,22 @@ try {
     await page.screenshot({ path: `${SHOTS}/parent.png`, fullPage: true });
   }
 
+  await step('tapping a grid cell opens card details directly beneath that grid', async () => {
+    await page.locator('[data-testid="grid-add"] td.cell').first().tap();
+    const detailLoc = page.getByTestId('card-detail');
+    await detailLoc.waitFor();
+    const addGrid = await page.getByTestId('grid-add').boundingBox();
+    const detail = await detailLoc.boundingBox();
+    const subGrid = await page.getByTestId('grid-sub').boundingBox();
+    assert.ok(addGrid && detail && subGrid);
+    assert.ok(
+      detail.y >= addGrid.y + addGrid.height - 1 && detail.y + detail.height <= subGrid.y + 1,
+      JSON.stringify({ addGrid, detail, subGrid }),
+    );
+    await detailLoc.locator('button[aria-label="Close card details"]').tap();
+    assert.equal(await detailLoc.count(), 0);
+  });
+
   await step('backup export downloads a valid file and records the date', async () => {
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export').tap()]);
     const json = JSON.parse(readFileSync(await dl.path(), 'utf8'));

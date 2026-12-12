@@ -104,20 +104,20 @@ function CopyButton({
   label = 'Copy link',
   copiedMsg = 'Link copied.',
   testId = 'copy-link',
-  small = false,
+  inline = false,
 }: {
   text: string;
   flash: (m: string) => void;
   label?: string;
   copiedMsg?: string;
   testId?: string;
-  small?: boolean;
+  inline?: boolean;
 }) {
   const [state, setState] = useState<'idle' | 'ok' | 'fail'>('idle');
   return (
     <button
       type="button"
-      class={`btn ${small ? 'small ' : ''}${state === 'ok' ? 'ok' : ''}`}
+      class={`${inline ? 'copy-inline' : 'btn'} ${state === 'ok' ? 'ok' : ''}`.trim()}
       data-testid={testId}
       onClick={async () => {
         const ok = await copy(text);
@@ -276,9 +276,9 @@ function AssistantAccess({ s, flash }: { s: SyncClient; flash: (m: string) => vo
       <p class="small">
         An AI assistant can read progress and change settings when you add this MCP connector URL. It asks for the family code once and can never record answers or change practice history.
       </p>
-      <div class="url-chip">
+      <div class="mcp-url">
         <code>{url}</code>
-        <CopyButton text={url} label="Copy URL" copiedMsg="MCP URL copied." testId="copy-mcp-url" small flash={flash} />
+        <CopyButton text={url} label="Copy" copiedMsg="MCP URL copied." testId="copy-mcp-url" inline flash={flash} />
       </div>
       <p class="small" data-testid="assistant-connections">
         {err

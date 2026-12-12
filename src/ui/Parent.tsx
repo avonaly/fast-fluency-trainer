@@ -452,25 +452,37 @@ function DeckProgress({
                 </tbody>
               </table>
             </div>
+            {selected && list.some((x) => x.id === selected.id) && (
+              <CardDetail
+                c={c}
+                card={selected}
+                st={stats.get(selected.id)}
+                isDue={due.has(selected.id)}
+                now={now}
+                onClose={() => setSel(null)}
+              />
+            )}
           </div>
         );
       })}
       {other.length > 0 && (
-        <table class="grid">
-          <tbody>
-            <tr>{other.map((x) => cell(x))}</tr>
-          </tbody>
-        </table>
-      )}
-      {selected && (
-        <CardDetail
-          c={c}
-          card={selected}
-          st={stats.get(selected.id)}
-          isDue={due.has(selected.id)}
-          now={now}
-          onClose={() => setSel(null)}
-        />
+        <div class="op-grid">
+          <table class="grid">
+            <tbody>
+              <tr>{other.map((x) => cell(x))}</tr>
+            </tbody>
+          </table>
+          {selected && other.some((x) => x.id === selected.id) && (
+            <CardDetail
+              c={c}
+              card={selected}
+              st={stats.get(selected.id)}
+              isDue={due.has(selected.id)}
+              now={now}
+              onClose={() => setSel(null)}
+            />
+          )}
+        </div>
       )}
 
       <details class="families">

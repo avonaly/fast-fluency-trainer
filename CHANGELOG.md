@@ -9,7 +9,7 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 ### Changed
 - **Deck speed settings wording:** replaced *“Easy” under* / *“Good” up to* / *“Again” over* with three consistent upper bounds (*Easy up to*, *Good up to*, *Hard up to*), styled FSRS rating names (*Easy*, *Good*, *Hard*, *Again*) as inline badges, and clarified the explanatory note below.
 - **Auto-pause after 30 s:** practice now automatically pauses if a card sits unanswered for 30 s, deferring the card back into the session queue instead of grading a distracted answer.
-- **UI polish across child and Grown-ups screens:** added mobile section jump links and collapsible *Families* panels to balance the Grown-ups dashboard; added a close button, consistent formatting, and *Due today* labels to card details; clarified the deck priority badge (*First for new facts* / *Move to first*); tightened *7-day answers*, paired button sizing, toast width, and the MCP connector URL chip (hiding *Revoke all* when no connections exist); and refined Study prompt spacing, the Paused teacup illustration, and the Home join link.
+- **UI polish across child and Grown-ups screens:** added mobile section jump links and collapsible *Families* panels to balance the Grown-ups dashboard; opened card details directly beneath the tapped grid with a close button, consistent formatting, and *Due today* labels; clarified the deck priority badge (*First for new facts* / *Move to first*); tightened *7-day answers*, paired button sizing, toast width, and a lightweight inline MCP connector URL copy action (hiding *Revoke all* when no connections exist); and refined Study prompt spacing, the Paused teacup illustration, and the Home join link.
 
 ## Build 32 - 2026-12-12
 
