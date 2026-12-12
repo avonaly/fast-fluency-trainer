@@ -55,10 +55,29 @@ describe('MCP protocol', () => {
       insufficientScope: () => new Response(null, { status: 403 }),
     });
 
-  it('initializes, negotiating the protocol version', async () => {
+  it('initializes, negotiating the protocol version and advertising icons', async () => {
     const r = await (await rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } })).json();
     expect(r.result.protocolVersion).toBe('2025-06-18');
     expect(r.result.capabilities.tools).toBeDefined();
+    expect(r.result.serverInfo.websiteUrl).toBe('https://x.test');
+    expect(r.result.serverInfo.icons).toEqual([
+      { src: 'https://x.test/icon-192.png', mimeType: 'image/png', sizes: ['192x192'] },
+      { src: 'https://x.test/icon-512.png', mimeType: 'image/png', sizes: ['512x512'] },
+      expect.objectContaining({ mimeType: 'image/svg+xml', sizes: ['any'] }),
+    ]);
+    expect(r.result.serverInfo.icons[2].src).toMatch(/^data:image\/svg\+xml;base64,/);
+
+    // Local http:// origins must not emit insecure http: icon URLs.
+    const localRes = await handleMcp(
+      new Request('http://localhost:8787/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25' } }) }),
+      sqliteDb(),
+      { familyId: 'f', scopes: [SCOPE_READ], insufficientScope: () => new Response(null, { status: 403 }) },
+    );
+    const localInfo = (await localRes.json()).result.serverInfo;
+    expect(localInfo.websiteUrl).toBeUndefined();
+    expect(localInfo.icons).toHaveLength(1);
+    expect(localInfo.icons[0].src).toMatch(/^data:image\/svg\+xml;base64,/);
+
     const r2 = await (await rpc({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } })).json();
     expect(r2.result.protocolVersion).toBe('2025-11-25');
   });
@@ -155,7 +174,7 @@ describe('MCP edit tools', () => {
     t.setScopes([SCOPE_READ, SCOPE_WRITE]);
     const before = t.eventCount();
     const eventsBefore = t.db.raw.prepare('SELECT seq, id, body FROM events ORDER BY seq').all();
-    expect((await t.call('update_settings', { newPerDay: 5, deckOrder: ['addsub'], decks: { mul: { slowMs: 9000 } } })).error).toBeNull();
+    expect((await t.call('update_settings', { newPerDay: 5, deckOrder: ['addsub'], decks: { mul: { slowMs: 3000, lapseMs: 5000 } } })).error).toBeNull();
     expect((await t.call('unlock_families', { families: ['mul-10'] })).error).toBeNull();
     expect((await t.call('set_suspended', { cards: ['mul-2-1'], families: ['add-doubles'], suspended: true })).error).toBeNull();
     const deck = { deckId: 'bonds', name: 'Bonds to 100', version: 1, cards: [{ id: 'b-30', prompt: '30 + ? = 100', answer: 70, family: 'tens', order: 1 }] };
@@ -220,6 +239,7 @@ describe('MCP edit tools', () => {
     expect((await t.call('update_settings', { newPerDay: 100 })).error).toMatch(/between 0 and 20/);
     expect((await t.call('update_settings', { deckOrder: ['nope'] })).error).toMatch(/Unknown deck/);
     expect((await t.call('update_settings', { decks: { mul: { fastMs: 9000, slowMs: 8000 } } })).error).toMatch(/fastMs/);
+    expect((await t.call('update_settings', { decks: { mul: { slowMs: 5000, lapseMs: 4000 } } })).error).toMatch(/lapseMs/);
     expect((await t.call('update_settings', { requestRetention: 0.8 })).error).toMatch(/Unknown argument/);
     expect((await t.call('unlock_families', { families: ['mul-99'] })).error).toMatch(/Unknown family/);
     expect((await t.call('set_suspended', { cards: ['zzz'], suspended: true })).error).toMatch(/Unknown card/);

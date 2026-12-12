@@ -6,6 +6,11 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 30 - 2026-12-12
+
+### Added
+- **MCP favicon and server icons:** the MCP `initialize` response now advertises `serverInfo.icons` (PNG URLs plus an inline SVG data URI) and `websiteUrl`, the app serves `/favicon.ico` alongside `/favicon.svg`, and the OAuth consent page links to the favicon.
+
 ## Build 29 - 2026-12-12
 
 ### Added

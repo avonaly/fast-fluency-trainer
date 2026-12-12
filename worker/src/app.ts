@@ -167,7 +167,7 @@ const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const PAGE_HEADERS = {
   'content-type': 'text/html; charset=utf-8',
   'cache-control': 'no-store',
-  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'",
   'referrer-policy': 'no-referrer',
 };
 
@@ -175,6 +175,7 @@ function page(title: string, body: string, headers: Headers = new Headers(), sta
   for (const [k, v] of Object.entries(PAGE_HEADERS)) headers.set(k, v);
   return new Response(
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any">
 <title>${esc(title)}</title>
 <style>body{font:17px/1.45 -apple-system,system-ui,sans-serif;max-width:34em;margin:2em auto;padding:0 1em;color:#222}
 h1{font-size:1.4em}.box{border:1px solid #ccc;border-radius:10px;padding:.8em 1em;margin:1em 0}

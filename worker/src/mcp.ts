@@ -30,6 +30,38 @@ export const SCOPE_WRITE = 'progress:write';
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 export const SERVER_INFO = { name: 'number-facts', title: 'Number Facts', version: '1' };
 
+// Same 12-dot mark as public/favicon.svg, inlined so MCP clients can render it
+// without a separate fetch (and even on local http:// origins).
+const ICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">' +
+  '<rect width="512" height="512" fill="#4a7fd4"/>' +
+  '<g fill="#fff">' +
+  '<circle cx="146" cy="166" r="38"/><circle cx="219" cy="166" r="38"/><circle cx="293" cy="166" r="38"/><circle cx="366" cy="166" r="38"/>' +
+  '<circle cx="146" cy="256" r="38"/><circle cx="219" cy="256" r="38"/><circle cx="293" cy="256" r="38"/><circle cx="366" cy="256" r="38"/>' +
+  '</g>' +
+  '<g fill="#ffd27a">' +
+  '<circle cx="146" cy="346" r="38"/><circle cx="219" cy="346" r="38"/><circle cx="293" cy="346" r="38"/><circle cx="366" cy="346" r="38"/>' +
+  '</g>' +
+  '</svg>';
+const ICON_DATA_URI = `data:image/svg+xml;base64,${btoa(ICON_SVG)}`;
+
+export function serverInfo(origin: string) {
+  const https = origin.startsWith('https://');
+  return {
+    ...SERVER_INFO,
+    ...(https ? { websiteUrl: origin } : {}),
+    icons: [
+      ...(https
+        ? [
+            { src: `${origin}/icon-192.png`, mimeType: 'image/png', sizes: ['192x192'] },
+            { src: `${origin}/icon-512.png`, mimeType: 'image/png', sizes: ['512x512'] },
+          ]
+        : []),
+      { src: ICON_DATA_URI, mimeType: 'image/svg+xml', sizes: ['any'] },
+    ],
+  };
+}
+
 const INSTRUCTIONS = `Number Facts is a spaced-repetition app in which a young child practises arithmetic facts (times tables, adding and subtracting to 20) by typing answers. This server reads one family's synced progress and can change its settings and custom decks.
 - Facts ("cards") have stable ids such as "mul-7-8" (7 × 8) or "add-3-5". Facts are grouped into families (e.g. "mul-7", the 7 times table) that unlock one at a time per deck.
 - Scheduling is FSRS: stability is the number of days after which recall is expected to be 90%; a fact counts as learned at stability ≥ unlockStabilityDays (default 7) and mastered at 30.
@@ -246,7 +278,7 @@ export const TOOLS: Tool[] = [
     name: 'update_settings',
     title: 'Change settings',
     description:
-      'Change settings: new facts per day (0–20), session caps (maxReviewsPerSession 5–200, maxMinutesPerSession 1–60), maxMissesPerCardPerSession (1–10), the unlock rule (unlockFraction 0.5–1, unlockStabilityDays 1–60), the order new facts are drawn from decks (deckOrder), and per-deck settings (enabled, fastMs, slowMs, perExtraDigitMs). Only the fields given change.',
+      'Change settings: new facts per day (0–20), session caps (maxReviewsPerSession 5–200, maxMinutesPerSession 1–60), maxMissesPerCardPerSession (1–10), the unlock rule (unlockFraction 0.5–1, unlockStabilityDays 1–60), the order new facts are drawn from decks (deckOrder), and per-deck settings (enabled, fastMs, slowMs, lapseMs, perExtraDigitMs). Only the fields given change.',
     inputSchema: obj({
       newPerDay: { type: 'integer', minimum: 0, maximum: 20 },
       maxReviewsPerSession: { type: 'integer', minimum: 5, maximum: 200 },
@@ -260,8 +292,9 @@ export const TOOLS: Tool[] = [
         description: 'Per deck id, e.g. {"addsub": {"enabled": false}}.',
         additionalProperties: obj({
           enabled: { type: 'boolean' },
-          fastMs: { type: 'integer', minimum: 500, maximum: 30000, description: 'Correct answers faster than this (after 3 correct days) rate Easy.' },
-          slowMs: { type: 'integer', minimum: 1000, maximum: 60000, description: 'Correct answers slower than this rate Hard.' },
+          fastMs: { type: 'integer', minimum: 500, maximum: 30000, description: 'Correct answers faster than this rate Easy.' },
+          slowMs: { type: 'integer', minimum: 1000, maximum: 60000, description: 'Correct answers up to this rate Good; slower (up to lapseMs) rate Hard.' },
+          lapseMs: { type: 'integer', minimum: 1500, maximum: 60000, description: 'Correct answers slower than this (up to 30 s) rate Again.' },
           perExtraDigitMs: { type: 'integer', minimum: 0, maximum: 5000 },
         }),
       },
@@ -438,7 +471,7 @@ export async function handleMcp(req: Request, db: Db, auth: McpAuth, now: () => 
       return ok({
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: SERVER_INFO,
+        serverInfo: serverInfo(new URL(req.url).origin),
         instructions: INSTRUCTIONS,
       });
     }

@@ -140,6 +140,8 @@ describe('OAuth consent and tokens', () => {
 
     // A wrong or unknown key starts the page again with an error; nothing is granted.
     const bad = await s.consent(clientId, newFamilyKey());
+    expect(bad.html).toContain('<link rel="icon" href="/favicon.svg"');
+    expect(bad.html).toContain('<link rel="icon" href="/favicon.ico"');
     expect(bad.html).toContain('Family link or code');
     expect(bad.html).toContain('See progress');
     expect(bad.html).toContain('Change settings');
