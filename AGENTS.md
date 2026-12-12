@@ -13,7 +13,7 @@ The live app deploys automatically from `main` via Cloudflare Workers Builds. **
 | Command | Use |
 | --- | --- |
 | `npm ci` | install dependencies (Node 22, see `.node-version`) |
-| `npm test` | unit and integration tests (Vitest; runs with `TZ=America/New_York` to exercise DST) |
+| `npm test` | unit and integration tests (Vitest; `vitest.config.ts` sets `TZ=America/New_York` to exercise DST) |
 | `npm run build` | type-check (`tsc --noEmit`) and production build into `dist/` |
 | `npm run e2e` | Playwright browser test against `dist/` (run `npm run build` first) |
 | `npm run serve` | `dist/` and the sync API on http://localhost:8787 (Node + SQLite) |

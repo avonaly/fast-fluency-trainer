@@ -125,15 +125,19 @@ export function builtInDecks() {
 
 // ---- Rating & PRNG helpers ----------------------------------------------
 
-function rateAnswer(correct, latencyMs, consecutiveCorrect, answer, thresholds) {
+// Mirrors rateAnswer in src/core/rating.ts.
+function rateAnswer(correct, latencyMs, answer, thresholds) {
   if (!correct) return 1;
-  if (consecutiveCorrect < 3) return 3;
   if (latencyMs > 30_000) return 3;
   const extra = Math.max(0, String(Math.abs(answer)).length - 1) * thresholds.perExtraDigitMs;
   if (latencyMs < thresholds.fastMs + extra) return 4;
   if (latencyMs <= thresholds.slowMs + extra) return 3;
+  if (thresholds.lapseMs !== undefined && latencyMs > thresholds.lapseMs + extra) return 1;
   return 2;
 }
+
+// Mirrors DEFAULT_DECK_SETTINGS in src/core/types.ts.
+const DECK_SETTINGS = { enabled: true, fastMs: 1750, slowMs: 2500, lapseMs: 4000, perExtraDigitMs: 500 };
 
 function makeRng(seed) {
   let s = seed >>> 0;
@@ -151,7 +155,7 @@ function makeSettings(overrides = {}) {
     newPerDay: 3,
     maxReviewsPerSession: 40,
     maxMinutesPerSession: 10,
-    requestRetention: 0.9,
+    requestRetention: 0.95,
     maximumInterval: 365,
     dayStartHour: 4,
     unlockFraction: 0.8,
@@ -159,8 +163,8 @@ function makeSettings(overrides = {}) {
     maxMissesPerCardPerSession: 3,
     deckOrder: ['mul', 'addsub'],
     decks: {
-      mul: { enabled: true, fastMs: 3000, slowMs: 8000, perExtraDigitMs: 500 },
-      addsub: { enabled: true, fastMs: 3000, slowMs: 8000, perExtraDigitMs: 500 },
+      mul: { ...DECK_SETTINGS },
+      addsub: { ...DECK_SETTINGS },
     },
     unlockedFamilies: ['mul-2', 'add-plus12'],
     suspendedCards: [],
@@ -204,7 +208,7 @@ function simulatePractice({
   const stats = new Map();
   for (const c of unintroduced) stats.set(c.id, { reps: 0, consecutiveCorrect: 0, lastDay: -99 });
 
-  const thresholds = { fastMs: 3000, slowMs: 8000, perExtraDigitMs: 500 };
+  const thresholds = DECK_SETTINGS;
   const events = [];
   const dayMs = 86_400_000;
   const endAnchorMs = now.getTime() - endOffsetDays * dayMs;
@@ -241,7 +245,7 @@ function simulatePractice({
         latencyMs = rng.int(1400, 4800);
       }
 
-      const rating = rateAnswer(correct, latencyMs, st.consecutiveCorrect, card.answer, thresholds);
+      const rating = rateAnswer(correct, latencyMs, card.answer, thresholds);
       const wrongOffset = rng.next() < 0.5 ? rng.int(1, 3) : -rng.int(1, 2);
       const given = correct ? card.answer : Math.max(0, card.answer + wrongOffset) || card.answer + 1;
 
@@ -260,10 +264,9 @@ function simulatePractice({
 
       st.reps += 1;
       st.lastDay = day;
-      if (correct) {
-        st.consecutiveCorrect += 1;
-      } else {
-        st.consecutiveCorrect = 0;
+      st.consecutiveCorrect = correct ? st.consecutiveCorrect + 1 : 0;
+      // A miss, or a correct answer slow enough to rate Again, comes back later in the session (ungraded).
+      if (rating === 1) {
         tsMs += rng.int(35_000, 75_000);
         events.push({
           kind: 'review',

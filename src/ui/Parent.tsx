@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 import type { Controller } from '../app/controller';
 import type { SyncClient } from '../app/sync';
 import { APP_VERSION, BUILD_BRANCH, BUILD_COMMIT, BUILD_TIME, ensurePersistence, isIOS, isStandalone, sw, type PersistInfo } from '../app/platform';
@@ -6,7 +6,7 @@ import { familyOrder } from '../core/deck';
 import { dueCards } from '../core/plan';
 import { cardStats, counts, learnState, type CardStats, type LearnState } from '../core/stats';
 import { familyProgress } from '../core/unlock';
-import type { Card, DeckFile, DeckSettings } from '../core/types';
+import { DEFAULT_DECK_SETTINGS, defaultSettings, type Card, type DeckFile, type DeckSettings, type Settings } from '../core/types';
 import { backupOverdue, useController } from './App';
 import { SyncPanel, useSync } from './SyncPanel';
 
@@ -14,6 +14,28 @@ const fmtDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'never';
 const fmtSec = (ms: number | null) => (ms === null ? '–' : `${(ms / 1000).toFixed(1)} s`);
 const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`);
+
+/** Recommended values: the defaults a new install starts with. */
+const REC = defaultSettings();
+
+/** General settings shown in the parent view, in display units. */
+const GENERAL: { key: string; label: string; unit?: string; min: number; max: number; get: (s: Settings) => number; patch: (v: number) => Partial<Settings> }[] = [
+  { key: 'newPerDay', label: 'New facts per day', min: 0, max: 20, get: (s) => s.newPerDay, patch: (v) => ({ newPerDay: v }) },
+  { key: 'maxReviewsPerSession', label: 'Max cards per session', min: 5, max: 200, get: (s) => s.maxReviewsPerSession, patch: (v) => ({ maxReviewsPerSession: v }) },
+  { key: 'maxMinutesPerSession', label: 'Max minutes per session', min: 1, max: 60, get: (s) => s.maxMinutesPerSession, patch: (v) => ({ maxMinutesPerSession: v }) },
+  {
+    key: 'requestRetention',
+    label: 'Target retention (%)',
+    unit: '%',
+    min: 70,
+    max: 97,
+    get: (s) => Math.round(s.requestRetention * 100),
+    patch: (v) => ({ requestRetention: v / 100 }),
+  },
+];
+
+const SPEED_KEYS = ['fastMs', 'slowMs', 'lapseMs', 'perExtraDigitMs'] as const;
+const speedsDiffer = (ds: DeckSettings | undefined) => !!ds && SPEED_KEYS.some((k) => ds[k] !== DEFAULT_DECK_SETTINGS[k]);
 
 export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClose: () => void }) {
   useController(c);
@@ -102,20 +124,29 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
         </div>
         <div class="col">
       <h2>Settings</h2>
+      {(GENERAL.some((f) => f.get(c.settings) !== f.get(REC)) || c.decks.some((d) => speedsDiffer(c.settings.decks[d.deckId]))) && (
+        <p class="muted small rec-legend" data-testid="rec-legend">
+          <i class="rec-dot" /> marks a setting that differs from the recommended value.
+        </p>
+      )}
       <div class="panel">
-        <NumField label="New facts per day" value={c.settings.newPerDay} min={0} max={20} onSet={(v) => c.updateSettings({ newPerDay: v })} />
-        <NumField label="Max cards per session" value={c.settings.maxReviewsPerSession} min={5} max={200} onSet={(v) => c.updateSettings({ maxReviewsPerSession: v })} />
-        <NumField label="Max minutes per session" value={c.settings.maxMinutesPerSession} min={1} max={60} onSet={(v) => c.updateSettings({ maxMinutesPerSession: v })} />
-        <NumField
-          label="Target retention (%)"
-          value={Math.round(c.settings.requestRetention * 100)}
-          min={70}
-          max={97}
-          onSet={(v) => c.updateSettings({ requestRetention: v / 100 })}
-        />
+        {GENERAL.map((f) => (
+          <NumField
+            key={f.key}
+            label={f.label}
+            value={f.get(c.settings)}
+            rec={f.get(REC)}
+            unit={f.unit}
+            min={f.min}
+            max={f.max}
+            testId={`set-${f.key}`}
+            onUse={() => void c.updateSettings(f.patch(f.get(REC)))}
+            onSet={(v) => c.updateSettings(f.patch(v))}
+          />
+        ))}
       </div>
       {c.decks.map((d, i) => (
-        <DeckSettingsPanel key={d.deckId} c={c} deck={d} first={i === 0} />
+        <DeckSettingsPanel key={d.deckId} c={c} deck={d} first={i === 0} flash={flash} />
       ))}
 
       <h2>Sync between devices</h2>
@@ -245,23 +276,75 @@ function Stat({ n, l }: { n: number; l: string }) {
   );
 }
 
-function NumField({ label, value, min, max, step = 1, onSet }: { label: string; value: number; min: number; max: number; step?: number; onSet: (v: number) => void }) {
+/**
+ * A number setting. `value` null means "off" (shown empty). With `rec`, a value
+ * that differs from the recommended one is marked, with a "Use" link if `onUse` is given.
+ * If `onSet` rejects, the input goes back to the saved value.
+ */
+function NumField({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  rec,
+  unit = '',
+  testId,
+  onUse,
+  onSet,
+}: {
+  label: string;
+  value: number | null;
+  min: number;
+  max: number;
+  step?: number;
+  rec?: number;
+  unit?: string;
+  testId?: string;
+  onUse?: () => void;
+  onSet: (v: number) => void | Promise<unknown>;
+}) {
+  const id = useId();
+  const changed = rec !== undefined && value !== rec;
+  const shown = value === null ? '' : String(value);
   return (
-    <label class="field">
-      <span>{label}</span>
+    <div class={`field${changed ? ' changed' : ''}`} data-testid={testId}>
+      <div class="field-label">
+        <label for={id}>{label}</label>
+        {changed && (
+          <span class="rec" data-testid={testId && `${testId}-rec`}>
+            Recommended: {rec}
+            {unit}
+            {onUse && (
+              <button type="button" class="link-btn" onClick={onUse}>
+                Use
+              </button>
+            )}
+          </span>
+        )}
+      </div>
       <input
+        id={id}
         type="number"
         inputMode="decimal"
-        value={value}
+        value={shown}
+        placeholder={value === null ? 'off' : undefined}
         min={min}
         max={max}
         step={step}
         onChange={(e) => {
-          const v = Number((e.target as HTMLInputElement).value);
-          if (Number.isFinite(v)) onSet(Math.min(max, Math.max(min, v)));
+          const el = e.target as HTMLInputElement;
+          const v = Number(el.value);
+          if (el.value === '' || !Number.isFinite(v)) {
+            el.value = shown;
+            return;
+          }
+          void Promise.resolve(onSet(Math.min(max, Math.max(min, v)))).catch(() => {
+            el.value = shown;
+          });
         }}
       />
-    </label>
+    </div>
   );
 }
 
@@ -393,10 +476,20 @@ function CardDetail({ c, card, st }: { c: Controller; card: Card; st: CardStats 
   );
 }
 
-function DeckSettingsPanel({ c, deck, first }: { c: Controller; deck: DeckFile; first: boolean }) {
+function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: DeckFile; first: boolean; flash: (m: string) => void }) {
   const ds: DeckSettings = c.settings.decks[deck.deckId];
   if (!ds) return null;
-  const set = (patch: Partial<DeckSettings>) => c.updateSettings({ decks: { ...c.settings.decks, [deck.deckId]: { ...ds, ...patch } } });
+  const set = (patch: Partial<DeckSettings>) =>
+    c.updateSettings({ decks: { ...c.settings.decks, [deck.deckId]: { ...ds, ...patch } } }).catch((e: unknown) => {
+      flash(e instanceof Error ? e.message : String(e));
+      throw e;
+    });
+  const sec = (ms: number | undefined) => (ms === undefined ? null : ms / 1000);
+  const recSec = (k: 'fastMs' | 'slowMs' | 'lapseMs') => DEFAULT_DECK_SETTINGS[k]! / 1000;
+  const useRecommended = () => {
+    const { fastMs, slowMs, lapseMs, perExtraDigitMs } = DEFAULT_DECK_SETTINGS;
+    void set({ fastMs, slowMs, lapseMs, perExtraDigitMs }).catch(() => {});
+  };
   return (
     <div class="panel">
       <div class="field">
@@ -418,10 +511,60 @@ function DeckSettingsPanel({ c, deck, first }: { c: Controller; deck: DeckFile; 
         <span>Include in practice</span>
         <input type="checkbox" checked={ds.enabled} onChange={(e) => set({ enabled: (e.target as HTMLInputElement).checked })} />
       </label>
-      <NumField label="“Fast” under (s)" value={ds.fastMs / 1000} min={1} max={20} step={0.5} onSet={(v) => set({ fastMs: v * 1000 })} />
-      <NumField label="“Slow” over (s)" value={ds.slowMs / 1000} min={2} max={30} step={0.5} onSet={(v) => set({ slowMs: v * 1000 })} />
+      <NumField
+        label="“Easy” under (s)"
+        value={sec(ds.fastMs)}
+        rec={recSec('fastMs')}
+        unit=" s"
+        testId={`${deck.deckId}-fast`}
+        min={0.5}
+        max={20}
+        step={0.25}
+        onSet={(v) => set({ fastMs: Math.round(v * 1000) })}
+      />
+      <NumField
+        label="“Good” up to (s)"
+        value={sec(ds.slowMs)}
+        rec={recSec('slowMs')}
+        unit=" s"
+        testId={`${deck.deckId}-slow`}
+        min={1}
+        max={30}
+        step={0.25}
+        onSet={(v) => set({ slowMs: Math.round(v * 1000) })}
+      />
+      <NumField
+        label="“Again” over (s)"
+        value={sec(ds.lapseMs)}
+        rec={recSec('lapseMs')}
+        unit=" s"
+        testId={`${deck.deckId}-lapse`}
+        min={1.5}
+        max={30}
+        step={0.25}
+        onSet={(v) => set({ lapseMs: Math.round(v * 1000) })}
+      />
+      {ds.perExtraDigitMs !== DEFAULT_DECK_SETTINGS.perExtraDigitMs && (
+        <div class="field changed">
+          <div class="field-label">
+            <span>Extra time per answer digit</span>
+            <span class="rec">Recommended: {DEFAULT_DECK_SETTINGS.perExtraDigitMs / 1000} s</span>
+          </div>
+          <b>{ds.perExtraDigitMs / 1000} s</b>
+        </div>
+      )}
+      {speedsDiffer(ds) && (
+        <div class="btns" style={{ marginTop: '8px' }}>
+          <button type="button" class="btn small" data-testid={`${deck.deckId}-use-recommended`} onClick={useRecommended}>
+            Use recommended speeds
+          </button>
+        </div>
+      )}
       <p class="muted small" style={{ margin: '6px 0 0' }}>
-        Speed only affects scheduling after 3 correct answers in a row. Answers over 30 s count as interrupted. Each extra answer digit gets {ds.perExtraDigitMs / 1000} s more.
+        {ds.lapseMs === undefined
+          ? 'Answers slower than Good rate Hard (“Again” is off). '
+          : 'Answers between Good and Again rate Hard; over Again (up to 30 s) rate Again and silently re-queue. '}
+        Answers over 30 s count as interrupted. Each extra answer digit gets {ds.perExtraDigitMs / 1000} s more.
       </p>
     </div>
   );

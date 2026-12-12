@@ -15,22 +15,40 @@ const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 // The local stand-in for the Cloudflare Worker: dist/ + the sync API over SQLite.
+const WINDOWS = process.platform === 'win32';
 const server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', '--import', './worker/dev/cf-loader.mjs', 'worker/dev/server.ts'], {
   stdio: 'pipe',
-  detached: true, // own process group, so the whole tree can be stopped
+  detached: !WINDOWS, // own process group (POSIX), so the whole tree can be stopped
+  windowsHide: true,
   env: { ...process.env, PORT: String(PORT), NODE_NO_WARNINGS: '1' },
 });
+// tsx runs the server in a child process, so stop the whole tree. Windows has
+// no process groups (process.kill(-pid) throws there); taskkill /T walks the tree.
 const stopServer = () => {
   try {
-    process.kill(-server.pid, 'SIGTERM');
+    if (WINDOWS) execFileSync('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
+    else process.kill(-server.pid, 'SIGTERM');
   } catch {
     /* already gone */
   }
 };
+let serverErr = '';
+server.stderr.on('data', (d) => (serverErr += d));
 await new Promise((resolve, reject) => {
-  server.stdout.on('data', (d) => String(d).includes('serving') && resolve());
-  server.on('exit', (code) => reject(new Error(`preview exited ${code}`)));
-  setTimeout(() => reject(new Error('preview did not start')), 20000);
+  const timer = setTimeout(() => {
+    stopServer();
+    reject(new Error('preview did not start'));
+  }, 20000);
+  server.stdout.on('data', (d) => {
+    if (String(d).includes('serving')) {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+  server.on('exit', (code) => {
+    clearTimeout(timer);
+    reject(new Error(`preview exited ${code} (is port ${PORT} already in use?)\n${serverErr.trim()}`));
+  });
 });
 
 const browser = await chromium.launch();
@@ -79,6 +97,28 @@ async function answerAll(page, wrongFirst = false) {
   await page.getByRole('button', { name: 'Finish' }).tap();
   return n;
 }
+
+/** The first graded rating of each card the page has seen (4 = Easy). */
+const firstRatings = (page) =>
+  page.evaluate(() => {
+    const first = new Map();
+    for (const e of window.__app.events) if (e.kind === 'review' && e.graded && !first.has(e.cardId)) first.set(e.cardId, e.rating);
+    return [...first.values()];
+  });
+
+/**
+ * After a day's practice is all done, the new-card budget is used up: Easy first
+ * answers are free, up to 4 × newPerDay new facts. Which answers come out Easy
+ * depends on how fast the browser types, so the check is the rule, not a count.
+ */
+function assertNewBudget(ratings, newPerDay) {
+  const paid = ratings.filter((r) => r !== 4).length;
+  const msg = `${ratings.length} new facts, ${paid} not Easy, newPerDay ${newPerDay}`;
+  assert.ok(ratings.length <= 4 * newPerDay && paid <= newPerDay, msg);
+  assert.ok(ratings.length === 4 * newPerDay || paid === newPerDay, msg);
+}
+
+const LEARNED_CELLS = '[data-testid^="grid-"] td.s-learning, [data-testid^="grid-"] td.s-learned, [data-testid^="grid-"] td.s-mastered';
 
 async function type(page, n) {
   for (const d of String(n)) await page.locator(`.key[data-key="${d}"]`).tap();
@@ -139,6 +179,7 @@ try {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/home.png` });
 
   const seen = [];
+  let sessionCards = 0;
   await step('completes a full session on the number pad (one miss, re-queued)', async () => {
     await page.getByTestId('start').tap();
     let missed = false;
@@ -172,14 +213,19 @@ try {
       }
     }
     await page.getByTestId('done').waitFor();
-    assert.equal(seen.length, 4, `expected 4 cards (3 new + 1 re-try), saw ${seen.join(', ')}`);
-    assert.equal(seen[3], seen[0], 'the missed card comes back');
+    assert.ok(seen.slice(1).includes(seen[0]), 'the missed card comes back');
+    const ratings = await firstRatings(page);
+    assertNewBudget(ratings, 3);
+    assert.ok(ratings.length >= 3, `at least the 3 planned new facts: ${seen.join(', ')}`);
+    // One answer per card shown: the first try of each new fact, the re-try after the miss, and any slow-answer re-tries.
+    assert.equal(await page.evaluate(() => window.__app.events.length), seen.length, seen.join(', '));
+    sessionCards = seen.length;
   });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/done.png` });
 
   await step('progress is stored in IndexedDB', async () => {
     const n = await page.evaluate(() => window.__app.events.length);
-    assert.equal(n, 4);
+    assert.equal(n, sessionCards);
   });
 
   await step('finish → home says all done', async () => {
@@ -192,7 +238,7 @@ try {
     await page.reload();
     await page.getByTestId('home').waitFor();
     assert.match(await page.getByTestId('home').innerText(), /All done for today/);
-    assert.equal(await page.evaluate(() => window.__app.events.length), 4);
+    assert.equal(await page.evaluate(() => window.__app.events.length), sessionCards);
   });
 
   await step('opens offline in a brand-new tab (cold start from the SW cache)', async () => {
@@ -235,9 +281,28 @@ try {
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export').tap()]);
     const json = JSON.parse(readFileSync(await dl.path(), 'utf8'));
     assert.equal(json.app, 'fast-fluency-trainer');
-    assert.equal(json.events.length, 4);
+    assert.equal(json.events.length, sessionCards);
     assert.equal(json.decks.length, 2);
     await page.waitForFunction(() => document.querySelector('[data-testid="last-backup"]')?.textContent !== 'never');
+  });
+
+  await step('speed settings: refused out of order, marked when changed, one tap back to recommended', async () => {
+    const commit = (loc, v) => loc.fill(v).then(() => loc.evaluate((el) => el.blur()));
+    assert.equal(await page.getByTestId('rec-legend').count(), 0, 'a new install starts on the recommended values');
+    const slow = page.locator('[data-testid="mul-slow"] input');
+    await commit(slow, '5'); // above "Again" (4 s)
+    await page.getByTestId('toast').waitFor();
+    assert.match(await page.getByTestId('toast').innerText(), /Good.*faster than.*Again/);
+    assert.equal(await slow.inputValue(), '2.5', 'the refused value is put back');
+    const fast = page.locator('[data-testid="mul-fast"] input');
+    await commit(fast, '1.5');
+    await page.getByTestId('mul-fast-rec').waitFor();
+    assert.match(await page.getByTestId('mul-fast-rec').innerText(), /Recommended: 1\.75 s/);
+    await page.getByTestId('rec-legend').waitFor();
+    await page.getByTestId('mul-use-recommended').tap();
+    await page.getByTestId('mul-fast-rec').waitFor({ state: 'detached' });
+    assert.equal(await page.getByTestId('rec-legend').count(), 0);
+    assert.equal(await fast.inputValue(), '1.75');
   });
 
   await step('no layout overflow on a small iPhone (375 × 667)', async () => {
@@ -266,10 +331,13 @@ try {
     const errs = [];
     for (const p of [cp, pp]) p.on('pageerror', (e) => errs.push(e.message));
     let code = '';
+    let childEvents = 0;
 
     await step('child practises, then turns on sync', async () => {
       await cp.goto(URL);
-      assert.equal(await answerAll(cp), 3);
+      const n = await answerAll(cp);
+      assertNewBudget(await firstRatings(cp), 3);
+      assert.equal(await cp.evaluate(() => window.__app.events.length), n);
       await hold(cp);
       await cp.getByTestId('sync-enable').tap();
       await cp.getByTestId('family-code').waitFor();
@@ -311,7 +379,7 @@ try {
       await pp.getByTestId('role-parent').check();
       await pp.getByTestId('join-submit').tap();
       await pp.getByTestId('parent').waitFor();
-      assert.equal(await pp.locator('[data-testid="grid-mul"] td.s-learning').count(), 3);
+      assert.equal(await pp.locator(LEARNED_CELLS).count(), (await firstRatings(cp)).length);
       await pp.reload();
       await pp.getByTestId('parent').waitFor(); // remembered as a parent device
     });
@@ -331,15 +399,18 @@ try {
     await step('child practises offline; answers reach the parent once back online', async () => {
       await cp.getByTestId('close-parent').tap();
       await child.setOffline(true);
-      assert.equal(await answerAll(cp), 1); // the 4th new fact of the day
+      // Raising newPerDay from 3 to 4 leaves room for at least one more new fact today.
+      assert.ok((await answerAll(cp)) >= 1);
+      assertNewBudget(await firstRatings(cp), 4);
+      childEvents = await cp.evaluate(() => window.__app.events.length);
       await cp.evaluate(() => window.__sync.syncNow());
       assert.ok((await cp.evaluate(() => window.__sync.status.pending)) > 0);
       await child.setOffline(false);
       await cp.evaluate(() => window.__sync.syncNow());
       await cp.waitForFunction(() => window.__sync.status.pending === 0);
       await pp.getByTestId('sync-now').tap();
-      await pp.waitForFunction(() => window.__app.events.length === 4);
-      assert.equal(await pp.locator('[data-testid="grid-mul"] td.s-learning').count(), 4);
+      await pp.waitForFunction((n) => window.__app.events.length === n, childEvents);
+      assert.equal(await pp.locator(LEARNED_CELLS).count(), (await firstRatings(cp)).length);
     });
     if (SHOTS) await pp.screenshot({ path: `${SHOTS}/parent-device.png` });
 
@@ -378,7 +449,7 @@ try {
       assert.equal(tok.scope, 'progress:read progress:write');
       const mcp = (t) => fetch(`${base}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_overview', arguments: {} } }) });
       const ov = await (await mcp(tok.access_token)).json();
-      assert.equal(ov.result.structuredContent.reviewsLast7Days, 4); // same as the parent's phone shows
+      assert.equal(ov.result.structuredContent.reviewsLast7Days, childEvents); // same as the parent's phone shows
       await ctx.close();
 
       await pp.reload();
@@ -573,6 +644,7 @@ try {
 } finally {
   await browser.close();
   stopServer();
+  if (failed && serverErr.trim()) console.log(`\nLocal server stderr (last 4000 characters):\n${serverErr.slice(-4000)}`);
 }
 console.log(failed ? '\nE2E FAILED' : '\nE2E PASSED');
 process.exit(failed ? 1 : 0);

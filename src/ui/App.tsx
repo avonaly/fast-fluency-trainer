@@ -47,7 +47,13 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
   useSync(s);
   const urlKey = joinKeyFromUrl();
   const [view, setView] = useState<View>(() =>
-    urlKey && !s.status.enabled && (isStandalone() || !isIOS()) ? 'join' : s.role === 'parent' ? 'parent' : 'home',
+    urlKey && !s.status.enabled && (isStandalone() || !isIOS())
+      ? 'join'
+      : s.role === 'parent'
+        ? 'parent'
+        : c.session
+          ? 'study'
+          : 'home',
   );
   const [lastCount, setLastCount] = useState(0);
   const [installDismissed, setInstallDismissed] = useState(false);
@@ -91,9 +97,14 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
     return (
       <Study
         c={c}
+        initialPaused={c.sessionPaused}
         onParent={() => {
           void c.endSession();
           setView('parent');
+        }}
+        onStale={() => {
+          void c.endSession();
+          setView('home');
         }}
         onDone={() => {
           setLastCount(c.session?.attempts ?? 0);

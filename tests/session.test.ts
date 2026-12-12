@@ -86,4 +86,79 @@ describe('StudySession', () => {
     s.answer(-1); // re-queued: target grows
     expect(s.progress).toEqual({ done: 1, total: 6 });
   });
+
+  it('pause defers the current card behind other remaining cards with a fresh clock', () => {
+    const clock = new FakeClock(0);
+    const s = new StudySession(cards(5), cfg, clock.ms, seeded(2));
+    const first = s.next()!;
+    clock.advance(12_000);
+    s.pause();
+    expect(s.current).toBeNull();
+    expect(s.progress).toEqual({ done: 0, total: 5 });
+    clock.advance(120_000); // away for 2 minutes
+    const resumed = s.next()!;
+    expect(resumed.id).not.toBe(first.id);
+    clock.advance(1500);
+    const a = s.answer(resumed.answer);
+    expect(a.latencyMs).toBe(1500);
+    expect(a.interrupted).toBe(false);
+    // The deferred card still appears later and is not flagged interrupted.
+    const seen = [resumed.id];
+    let c;
+    while ((c = s.next())) {
+      clock.advance(1500);
+      const att = s.answer(c.answer);
+      expect(att.interrupted).toBe(false);
+      seen.push(c.id);
+    }
+    expect(seen).toContain(first.id);
+    expect(seen).toHaveLength(5);
+  });
+
+  it('pause on the only remaining card re-shows it as interrupted', () => {
+    const clock = new FakeClock(0);
+    const s = new StudySession(cards(1), cfg, clock.ms);
+    const only = s.next()!;
+    clock.advance(10_000);
+    s.pause();
+    s.pause(); // idempotent while paused
+    clock.advance(60_000);
+    expect(s.next()!.id).toBe(only.id);
+    clock.advance(1200);
+    const a = s.answer(only.answer);
+    expect(a.latencyMs).toBe(1200);
+    expect(a.interrupted).toBe(true);
+    expect(s.finished).toBe(true);
+  });
+
+  it('snapshot and fromSnapshot preserve queue, progress, misses, and defer the showing card', () => {
+    const clock = new FakeClock(1000);
+    const list = cards(5);
+    const s = new StudySession(list, cfg, clock.ms, seeded(4));
+    const c0 = s.next()!;
+    clock.advance(1500);
+    s.answer(c0.answer); // 1 done
+    const c1 = s.next()!; // showing when app is force-quit
+    clock.advance(4000);
+    const snap = s.snapshot();
+
+    // Restore after a quit: c1 should be deferred behind remaining cards.
+    clock.advance(60_000);
+    const restored = StudySession.fromSnapshot(snap, list, cfg, clock.ms, seeded(4))!;
+    expect(restored).not.toBeNull();
+    expect(restored.startedAt).toBe(1000);
+    expect(restored.current).toBeNull();
+    expect(restored.progress).toEqual({ done: 1, total: 5 });
+    const next = restored.next()!;
+    expect(next.id).not.toBe(c1.id);
+  });
+
+  it('fromSnapshot returns null when no unfinished work remains', () => {
+    const clock = new FakeClock(0);
+    const list = cards(1);
+    const s = new StudySession(list, cfg, clock.ms);
+    const c = s.next()!;
+    s.answer(c.answer);
+    expect(StudySession.fromSnapshot(s.snapshot(), list, cfg, clock.ms)).toBeNull();
+  });
 });

@@ -51,6 +51,8 @@ export interface CardState {
   consecutiveCorrect: number;
   /** When the card was first reviewed (since its last reset). */
   introducedAt: string;
+  /** Rating of the card's first graded review (Easy new cards don't consume the daily new budget). */
+  introducedRating?: Grade;
 }
 
 /** ts-fsrs Rating values we use. */
@@ -94,10 +96,12 @@ export type ReviewEvent = AnswerEvent | ResetEvent;
 
 export interface DeckSettings {
   enabled: boolean;
-  /** Correct answers faster than this (once the 3-correct gate is passed) are Easy. */
+  /** Correct answers faster than this are Easy. */
   fastMs: number;
-  /** Correct answers slower than this are Hard. */
+  /** Correct answers up to this are Good; slower (up to lapseMs) are Hard. */
   slowMs: number;
+  /** Correct answers slower than this (up to 30 s) rate Again (calculated, not recalled). */
+  lapseMs?: number;
   /** Extra allowance per answer digit beyond the first (typing "56" takes longer than "8"). */
   perExtraDigitMs: number;
 }
@@ -127,8 +131,9 @@ export interface Settings {
 
 export const DEFAULT_DECK_SETTINGS: DeckSettings = {
   enabled: true,
-  fastMs: 3000,
-  slowMs: 8000,
+  fastMs: 1750,
+  slowMs: 2500,
+  lapseMs: 4000,
   perExtraDigitMs: 500,
 };
 
@@ -138,7 +143,7 @@ export function defaultSettings(): Settings {
     newPerDay: 3,
     maxReviewsPerSession: 40,
     maxMinutesPerSession: 10,
-    requestRetention: 0.9,
+    requestRetention: 0.95,
     maximumInterval: 365,
     dayStartHour: 4,
     unlockFraction: 0.8,

@@ -64,6 +64,7 @@ export function applyEvent(states: StateMap, ev: ReviewEvent, sched: FSRS, daySt
     lastReview: next.last_review ? next.last_review.toISOString() : ev.ts,
     consecutiveCorrect: ev.correct ? (prev?.consecutiveCorrect ?? 0) + 1 : 0,
     introducedAt: prev?.introducedAt ?? ev.ts,
+    introducedRating: prev ? prev.introducedRating : ev.rating,
   });
 }
 
@@ -98,6 +99,7 @@ export interface AnswerInput {
   deckSettings: DeckSettings;
   deviceId: string;
   id: string;
+  interrupted?: boolean;
 }
 
 /** Build the review event for an answer (pure). */
@@ -106,9 +108,9 @@ export function makeAnswerEvent(i: AnswerInput): AnswerEvent {
   const rating: Grade = rateAnswer({
     correct,
     latencyMs: i.latencyMs,
-    consecutiveCorrect: i.state?.consecutiveCorrect ?? 0,
     answer: i.card.answer,
     thresholds: i.deckSettings,
+    interrupted: i.interrupted,
   });
   return {
     kind: 'review',

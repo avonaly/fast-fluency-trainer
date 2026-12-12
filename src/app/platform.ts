@@ -1,5 +1,41 @@
 // Browser/iOS specifics kept out of the core and the components.
 
+import type { SessionSnapshot } from '../core/session';
+import type { SessionStore } from './controller';
+
+const SESSION_KEY = 'fluency:session';
+
+/** Synchronous localStorage-backed session store so state survives quits. */
+export const localSessionStore: SessionStore = {
+  load() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const p = JSON.parse(raw) as Partial<SessionSnapshot>;
+      if (p && p.v === 1 && typeof p.startedAt === 'number' && Array.isArray(p.queueIds)) {
+        return p as SessionSnapshot;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  },
+  save(snap) {
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(snap));
+    } catch {
+      /* ignore quota / private-mode errors */
+    }
+  },
+  clear() {
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch {
+      /* ignore */
+    }
+  },
+};
+
 export function isIOS(): boolean {
   const ua = navigator.userAgent;
   // iPadOS 13+ reports itself as a Mac with touch.

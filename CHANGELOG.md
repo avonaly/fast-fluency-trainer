@@ -6,6 +6,20 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 31 - 2026-12-12
+
+### Added
+- **Dynamic new-card replacement for `Easy` facts:** brand-new facts answered `Easy` on first sight no longer consume the daily `newPerDay` budget—family unlocks refresh immediately and a replacement new card is appended to the active session, up to `4 × newPerDay` per day (still bounded by session caps).
+- **Session pause, auto-pause, and quit persistence:** added a Pause button to the study top bar and automatic pausing when the app is backgrounded. Pausing hides the current card behind a calm *Paused* screen with a **Continue** button; resuming defers the interrupted card back into the queue so away-time does not skew latency (or caps it at `Good` if it was the last card left). Session state is persisted to `localStorage` so force-quitting and reopening on the same day resumes on the *Paused* screen; returning after the 4 a.m. day rollover ends the stale session and returns to the home screen.
+- **Recommended-value markers in the parent view:** a setting that differs from the recommended value (the default a new install starts with) gets a dot and a *Recommended: …* note. General settings have a **Use** link; each deck has a **Use recommended speeds** button that sets all its speed thresholds at once.
+
+### Changed
+- **Immediate speed grading and tighter fluency defaults:** removed the 3-review latency gate so speed grades answers from the first review, tightened default speed thresholds to 1.75 s (`Easy`) / 2.5 s (`Good`) / 4 s (`Hard`) with answers over 4 s (up to 30 s) rated `Again` and silently re-queued in-session (keeping +0.5 s per extra digit), and raised default target retention to 95% (from 90%). Existing families keep their saved values (no `Again` band, 90% retention) until a parent changes them.
+
+### Fixed
+- The parent view refuses speed thresholds out of order (`Easy` must be faster than `Good`, and `Good` faster than `Again`), as remote edits already did, and puts the field back.
+- *“Again” over* now shows as empty (*off*) when it isn't set, instead of showing a value that wasn't being used.
+
 ## Build 30 - 2026-12-12
 
 ### Added

@@ -10,19 +10,71 @@ const MISS_MS = 3000;
 
 type Phase = 'card' | 'correct' | 'miss';
 
-export function Study({ c, onDone, onParent }: { c: Controller; onDone: () => void; onParent: () => void }) {
+export function Study({
+  c,
+  initialPaused = false,
+  onDone,
+  onParent,
+  onStale,
+}: {
+  c: Controller;
+  initialPaused?: boolean;
+  onDone: () => void;
+  onParent: () => void;
+  onStale: () => void;
+}) {
   const session = c.session!;
-  const [card, setCard] = useState<Card | null>(() => session.next());
+  const [paused, setPaused] = useState(initialPaused);
+  const [card, setCard] = useState<Card | null>(() => (initialPaused ? null : c.nextCard()));
   const [input, setInput] = useState('');
   const [phase, setPhase] = useState<Phase>('card');
   const [hint, setHint] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const busy = useRef(false);
+  const pausedRef = useRef(initialPaused);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => {
-    if (!card) onDone();
-  }, [card]);
+    if (!card && !paused) onDone();
+  }, [card, paused]);
+
+  const pause = () => {
+    window.clearTimeout(timer.current);
+    c.pauseSession();
+    pausedRef.current = true;
+    setPaused(true);
+    setInput('');
+    setHint(false);
+    setPhase('card');
+    busy.current = false;
+  };
+
+  const resume = () => {
+    if (c.isSessionStale()) {
+      onStale();
+      return;
+    }
+    pausedRef.current = false;
+    setPaused(false);
+    setCard(c.nextCard());
+  };
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        pause();
+      } else if (document.visibilityState === 'visible' && c.isSessionStale()) {
+        onStale();
+      }
+    };
+    const onPageHide = () => pause();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [c, session]);
 
   const advance = () => {
     window.clearTimeout(timer.current);
@@ -30,13 +82,14 @@ export function Study({ c, onDone, onParent }: { c: Controller; onDone: () => vo
     setHint(false);
     setPhase('card');
     busy.current = false;
-    setCard(session.next());
+    setCard(c.nextCard());
   };
 
   const submit = async () => {
-    if (busy.current || !card || !input) return;
+    if (busy.current || pausedRef.current || !card || !input) return;
     busy.current = true;
     const { attempt } = await c.answer(Number(input));
+    if (pausedRef.current) return;
     if (attempt.correct) {
       setPhase('correct');
       timer.current = window.setTimeout(advance, CORRECT_MS);
@@ -52,54 +105,77 @@ export function Study({ c, onDone, onParent }: { c: Controller; onDone: () => vo
     setHint(true);
   };
 
-  if (!card) return null;
+  if (!card && !paused) return null;
   const { done, total } = session.progress;
   return (
     <div class="screen">
       <div class="topbar">
+        <button
+          type="button"
+          class="pause-btn"
+          aria-label="Pause"
+          data-testid="pause"
+          onClick={pause}
+          disabled={paused}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1.5" />
+            <rect x="14" y="4" width="4" height="16" rx="1.5" />
+          </svg>
+        </button>
         <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
           <div style={{ transform: `scaleX(${total ? done / total : 0})` }} />
         </div>
         <HoldButton onHold={onParent} />
       </div>
-      <div class="study">
-        <div class="prompt-area">
-          <div class="prompt" data-testid="prompt">
-            {card.prompt}
-          </div>
-          <div class={`answer ${input ? '' : 'empty'} ${phase === 'correct' ? 'correct' : ''}`} data-testid="answer">
-            {input}
-            {phase === 'correct' && <span aria-label="correct">&nbsp;✓</span>}
-          </div>
+      {paused ? (
+        <div class="center" data-testid="paused">
+          <div class="emoji">☕</div>
+          <h1 class="title">Paused</h1>
+          <button type="button" class="big-btn" data-testid="resume" onClick={resume}>
+            Continue
+          </button>
         </div>
-        <NumberPad value={input} onChange={setInput} onEnter={submit} disabled={phase !== 'card'} />
-        {phase === 'miss' && (
-          <div class="miss" data-testid="miss" onClick={advance}>
-            <div class="fact">
-              {card.prompt} = <b>{card.answer}</b>
+      ) : (
+        <div class="study">
+          <div class="prompt-area">
+            <div class="prompt" data-testid="prompt">
+              {card!.prompt}
             </div>
-            {hint ? (
-              <>
-                <Hint prompt={card.prompt} answer={card.answer} />
-                <button type="button" class="soft-btn" onClick={advance}>
-                  OK
-                </button>
-              </>
-            ) : (
-              <div class="row">
-                {hasHint(card.prompt) && (
-                  <button type="button" class="soft-btn" onClick={showHint}>
-                    Show me
-                  </button>
-                )}
-                <button type="button" class="soft-btn" onClick={advance}>
-                  OK
-                </button>
-              </div>
-            )}
+            <div class={`answer ${input ? '' : 'empty'} ${phase === 'correct' ? 'correct' : ''}`} data-testid="answer">
+              {input}
+              {phase === 'correct' && <span aria-label="correct">&nbsp;✓</span>}
+            </div>
           </div>
-        )}
-      </div>
+          <NumberPad value={input} onChange={setInput} onEnter={submit} disabled={phase !== 'card'} />
+          {phase === 'miss' && (
+            <div class="miss" data-testid="miss" onClick={advance}>
+              <div class="fact">
+                {card!.prompt} = <b>{card!.answer}</b>
+              </div>
+              {hint ? (
+                <>
+                  <Hint prompt={card!.prompt} answer={card!.answer} />
+                  <button type="button" class="soft-btn" onClick={advance}>
+                    OK
+                  </button>
+                </>
+              ) : (
+                <div class="row">
+                  {hasHint(card!.prompt) && (
+                    <button type="button" class="soft-btn" onClick={showHint}>
+                      Show me
+                    </button>
+                  )}
+                  <button type="button" class="soft-btn" onClick={advance}>
+                    OK
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

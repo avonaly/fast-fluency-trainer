@@ -164,6 +164,24 @@ button {
 .gear:active {
   opacity: 0.8;
 }
+.pause-btn {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.pause-btn:active {
+  background: var(--line);
+}
+.pause-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
 .hold-hint {
   position: absolute;
   right: 100%;
@@ -575,6 +593,39 @@ button {
 }
 .field:last-child {
   border-bottom: none;
+}
+/* A setting that differs from the recommended value. */
+.field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rec-dot,
+.field.changed .field-label > :first-child::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.rec {
+  font-size: 13px;
+  color: var(--muted);
+}
+.rec-legend {
+  margin: 0 0 8px;
+}
+.link-btn {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  padding: 6px 8px;
+  margin: -6px 0;
 }
 .field input[type='number'] {
   width: 96px;

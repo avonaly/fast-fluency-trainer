@@ -1,14 +1,18 @@
 import { makeBackup, parseBackup, type Backup } from '../core/backup';
+import { dayStart } from '../core/day';
 import { deckCards, settingsAfterImport, validateDeck } from '../core/deck';
 import { builtInDecks } from '../core/defaultDecks';
-import { planSession, type Plan } from '../core/plan';
+import { deckThresholdProblem } from '../core/edits';
+import { newCandidates, newRoomToday, planSession, type Plan } from '../core/plan';
 import { applyEvent, makeAnswerEvent, makeScheduler, replay, type StateMap } from '../core/scheduler';
-import { StudySession, type Attempt } from '../core/session';
+import { StudySession, type Attempt, type SessionConfig, type SessionSnapshot } from '../core/session';
 import { mergeDecks, mergeSettings, stampAll, stampClock, type SettingsClock, type SyncResponse } from '../core/sync';
-import { computeUnlocks, nextLockedFamily } from '../core/unlock';
+import { computeUnlocks, isSuspended, nextLockedFamily } from '../core/unlock';
 import {
+  Again,
   DEFAULT_DECK_SETTINGS,
   defaultSettings,
+  Easy,
   type AnswerEvent,
   type Card,
   type DeckFile,
@@ -17,12 +21,22 @@ import {
 } from '../core/types';
 import type { Repo } from '../storage/repo';
 
+export interface SessionStore {
+  load(): SessionSnapshot | null;
+  save(snap: SessionSnapshot): void;
+  clear(): void;
+}
+
 export interface Env {
   now: () => Date;
   uuid: () => string;
   rng?: () => number;
   appVersion: string;
+  sessionStore?: SessionStore;
 }
+
+/** A parent's settings change that was refused; the message is shown to the parent. */
+export class SettingsError extends Error {}
 
 /**
  * Glue between the pure core and storage. Holds the in-memory copy of decks,
@@ -38,6 +52,8 @@ export class Controller {
   states: StateMap = new Map();
   deviceId = '';
   session: StudySession | null = null;
+  /** True when the current session was restored from storage and should open paused. */
+  sessionPaused = false;
   lastPlan: Plan | null = null;
   /** Ids of local events not yet pushed to the sync server. */
   pending = new Set<string>();
@@ -87,6 +103,7 @@ export class Controller {
     this.eventIds = new Set(this.events.map((e) => e.id));
     this.rebuild();
     await this.refreshUnlocks();
+    this.restoreSavedSession();
     this.emit();
   }
 
@@ -198,6 +215,54 @@ export class Controller {
 
   // ---- Study ---------------------------------------------------------
 
+  private sessionConfig(): SessionConfig {
+    return {
+      maxAttempts: this.settings.maxReviewsPerSession,
+      maxActiveMs: this.settings.maxMinutesPerSession * 60_000,
+      maxMissesPerCard: this.settings.maxMissesPerCardPerSession,
+      requeueMin: 3,
+      requeueMax: 5,
+    };
+  }
+
+  private persistSession(): void {
+    const store = this.env.sessionStore;
+    if (!store) return;
+    if (this.session && !this.session.finished) store.save(this.session.snapshot());
+    else store.clear();
+  }
+
+  private restoreSavedSession(): void {
+    const store = this.env.sessionStore;
+    if (!store) return;
+    const snap = store.load();
+    if (!snap) return;
+    const sameDay =
+      dayStart(new Date(snap.startedAt), this.settings.dayStartHour).getTime() ===
+      dayStart(this.env.now(), this.settings.dayStartHour).getTime();
+    if (!sameDay) {
+      store.clear();
+      return;
+    }
+    const activeCards = this.cards.filter(
+      (c) => !isSuspended(c, this.settings) && (this.settings.decks[c.deckId]?.enabled ?? true),
+    );
+    const restored = StudySession.fromSnapshot(
+      snap,
+      activeCards,
+      this.sessionConfig(),
+      () => this.env.now().getTime(),
+      this.env.rng,
+    );
+    if (!restored) {
+      store.clear();
+      return;
+    }
+    this.session = restored;
+    this.sessionPaused = true;
+    this.persistSession();
+  }
+
   plan(): Plan {
     return planSession(this.cards, this.states, this.settings, this.env.now());
   }
@@ -205,26 +270,35 @@ export class Controller {
   startSession(clock: () => number = () => this.env.now().getTime()): StudySession {
     const plan = this.plan();
     this.lastPlan = plan;
-    this.session = new StudySession(
-      plan.queue,
-      {
-        maxAttempts: this.settings.maxReviewsPerSession,
-        maxActiveMs: this.settings.maxMinutesPerSession * 60_000,
-        maxMissesPerCard: this.settings.maxMissesPerCardPerSession,
-        requeueMin: 3,
-        requeueMax: 5,
-      },
-      clock,
-      this.env.rng,
-    );
+    this.sessionPaused = false;
+    this.session = new StudySession(plan.queue, this.sessionConfig(), clock, this.env.rng);
+    this.persistSession();
     this.emit();
     return this.session;
+  }
+
+  /** Advance the active session to the next card and persist its state. */
+  nextCard(): Card | null {
+    if (!this.session) return null;
+    this.sessionPaused = false;
+    const card = this.session.next();
+    this.persistSession();
+    return card;
+  }
+
+  /** Pause the active session (deferring any showing card) and persist its state. */
+  pauseSession(): void {
+    if (!this.session) return;
+    this.session.pause();
+    this.sessionPaused = true;
+    this.persistSession();
   }
 
   /** Grade the current card, log the event, update state. */
   async answer(given: number): Promise<{ attempt: Attempt; event: AnswerEvent }> {
     const s = this.session;
     if (!s || !s.current) throw new Error('No card showing');
+    const wasNew = !this.states.has(s.current.id);
     const attempt = s.answer(given);
     const event = makeAnswerEvent({
       card: attempt.card,
@@ -236,23 +310,64 @@ export class Controller {
       deckSettings: this.settings.decks[attempt.card.deckId] ?? DEFAULT_DECK_SETTINGS,
       deviceId: this.deviceId,
       id: this.env.uuid(),
+      interrupted: attempt.interrupted,
     });
+    // A slow correct answer rated Again silently re-queues in the same session.
+    if (attempt.correct && event.rating === Again) {
+      attempt.requeued = s.requeue(attempt.card);
+    }
     await this.appendLocal([event]);
     applyEvent(this.states, event, makeScheduler(this.settings), this.settings.dayStartHour);
+    // An Easy new card doesn't consume the daily new-card budget: unlock if ready and pull in a replacement.
+    if (wasNew && event.rating === Easy) {
+      await this.refreshUnlocks();
+      const rem = s.remaining();
+      const room = newRoomToday(this.states, this.settings, this.env.now());
+      const queuedNew = rem.filter((c) => !this.states.has(c.id)).length;
+      if (
+        queuedNew < room &&
+        s.attempts + rem.length < this.settings.maxReviewsPerSession &&
+        s.activeMs < this.settings.maxMinutesPerSession * 60_000
+      ) {
+        const queuedIds = new Set(rem.map((c) => c.id));
+        const replacement = newCandidates(this.cards, this.states, this.settings).find((c) => !queuedIds.has(c.id));
+        if (replacement) s.enqueue(replacement);
+      }
+    }
+    this.persistSession();
     this.changed();
     return { attempt, event };
   }
 
+  /** True when the active session started on an earlier scheduling day. */
+  isSessionStale(): boolean {
+    if (!this.session) return false;
+    return (
+      dayStart(new Date(this.session.startedAt), this.settings.dayStartHour).getTime() !==
+      dayStart(this.env.now(), this.settings.dayStartHour).getTime()
+    );
+  }
+
   async endSession(): Promise<void> {
     this.session = null;
+    this.sessionPaused = false;
+    this.env.sessionStore?.clear();
     await this.refreshUnlocks();
     this.changed();
   }
 
   // ---- Parent controls ---------------------------------------------
 
+  /** Throws SettingsError (and saves nothing) if a changed deck's speed thresholds don't rise. */
   async updateSettings(patch: Partial<Settings>): Promise<void> {
     const old = this.settings;
+    for (const [deckId, ds] of Object.entries(patch.decks ?? {})) {
+      const was = old.decks[deckId];
+      if (was && ds.fastMs === was.fastMs && ds.slowMs === was.slowMs && ds.lapseMs === was.lapseMs) continue;
+      const problem = deckThresholdProblem(ds);
+      if (problem === 'fast-slow') throw new SettingsError('“Easy” must be faster than “Good”.');
+      if (problem === 'slow-lapse') throw new SettingsError('“Good” must be faster than “Again”.');
+    }
     await this.saveSettings({ ...old, ...patch });
     if (old.requestRetention !== this.settings.requestRetention || old.maximumInterval !== this.settings.maximumInterval || old.dayStartHour !== this.settings.dayStartHour)
       this.states = replay(this.events, this.settings);
@@ -337,6 +452,8 @@ export class Controller {
     this.eventIds = new Set(this.events.map((e) => e.id));
     if (this.trackPending) await this.addPending(this.events.map((e) => e.id));
     this.session = null;
+    this.sessionPaused = false;
+    this.env.sessionStore?.clear();
     this.rebuild();
     this.changed();
   }

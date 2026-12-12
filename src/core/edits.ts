@@ -37,8 +37,19 @@ export type EditableNumber = keyof typeof EDITABLE_NUMBERS;
 export const DECK_NUMBERS = {
   fastMs: { min: 500, max: 30_000 },
   slowMs: { min: 1000, max: 60_000 },
+  lapseMs: { min: 1500, max: 60_000 },
   perExtraDigitMs: { min: 0, max: 5000 },
 } as const;
+
+/**
+ * Speed thresholds must rise: fastMs < slowMs < lapseMs (lapseMs may be unset).
+ * Shared by remote edits and the parent view on a device.
+ */
+export function deckThresholdProblem(ds: Pick<DeckSettings, 'fastMs' | 'slowMs' | 'lapseMs'>): 'fast-slow' | 'slow-lapse' | null {
+  if (ds.fastMs >= ds.slowMs) return 'fast-slow';
+  if (ds.lapseMs !== undefined && ds.slowMs >= ds.lapseMs) return 'slow-lapse';
+  return null;
+}
 
 export interface SettingsPatch {
   numbers?: Partial<Record<EditableNumber, number>>;
@@ -88,7 +99,9 @@ export function updateSettings(doc: FamilyDoc, decks: DeckFile[], patch: Setting
         ds[k as keyof typeof DECK_NUMBERS] = Math.round(checkNumber(`${deckId}.${k}`, v, DECK_NUMBERS[k as keyof typeof DECK_NUMBERS]));
       } else throw new EditError(`${k} is not a deck setting.`);
     }
-    if (ds.fastMs >= ds.slowMs) throw new EditError(`${deckId}: fastMs must be less than slowMs.`);
+    const problem = deckThresholdProblem(ds);
+    if (problem === 'fast-slow') throw new EditError(`${deckId}: fastMs must be less than slowMs.`);
+    if (problem === 'slow-lapse') throw new EditError(`${deckId}: slowMs must be less than lapseMs.`);
     s.decks = { ...s.decks, [deckId]: ds };
   }
   return finish(doc, s, now);

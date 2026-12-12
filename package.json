@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "test": "TZ=America/New_York vitest run",
+    "test": "vitest run",
     "e2e": "node e2e/run.mjs",
     "typecheck": "tsc --noEmit",
     "serve": "tsx --import ./worker/dev/cf-loader.mjs worker/dev/server.ts",

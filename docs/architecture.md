@@ -150,11 +150,11 @@ Edits (`src/core/edits.ts`, `worker/src/familyStore.ts`) are pure functions that
 These depart from, or fill gaps in, the original spec. Each is backed by tests in `tests/`.
 
 1. **Parent gate is press-and-hold, not an arithmetic question.** A child practising arithmetic would soon answer the question.
-2. **Only the first answer of the day updates FSRS.** In-session retries after a miss would otherwise inflate stability. The "3 correct in a row before speed counts" rule therefore means 3 days.
+2. **Only the first answer of the day updates FSRS.** In-session retries after a miss or slow lapse would otherwise inflate stability. Speed is rated from the first review (defaults: 1.75 s Easy / 2.5 s Good / 4 s Hard / > 4 s Again with silent in-session re-queue, and 95% target retention). New defaults are never migrated into saved settings: a family keeps its values, `lapseMs` unset means no `Again` band, and the parent view marks every setting that differs from the defaults (the "recommended" values) with a one-tap way back. Pausing or backgrounding the app defers the interrupted card back into the queue so away-time never skews latency.
 3. **Speed thresholds get 0.5 s per extra answer digit**, on top of the per-deck thresholds, because typing "56" takes longer than typing "8".
 4. **The two built-in decks run in parallel.** New facts come from the times tables first, and from addition and subtraction while the next times-table family waits for its unlock threshold.
 5. **A missed card is re-queued at most 3 times per session**, then waits until tomorrow, so a child can't get stuck on one fact.
-6. **The review backlog comes first.** New facts are added only when due reviews leave room under the session cap.
+6. **The review backlog comes first, and `Easy` new facts are replaced in-session.** New facts are added only when due reviews leave room under the session cap. A brand-new fact answered `Easy` doesn't consume the `newPerDay` budget—unlocks are checked immediately and a replacement new fact is appended to the session, up to `4 × newPerDay` per day.
 7. **No cached card state.** Replay at launch is fast enough, and it removes a whole class of consistency bugs.
 8. **Reset is an event**, so the log stays append-only and syncs naturally.
 9. **One Worker serves both the app and the API.** One origin means no CORS, and the deploy unit is a single Worker.

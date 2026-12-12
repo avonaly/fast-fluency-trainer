@@ -106,7 +106,7 @@ describe('unlocking', () => {
       await runSession(c, clock);
       if (c.settings.unlockedFamilies.includes('mul-10')) unlockedOn = d;
     }
-    expect(unlockedOn).toBeGreaterThan(3); // needs all 12 introduced (4 days) and time to stabilise
+    expect(unlockedOn).toBeGreaterThanOrEqual(3); // needs at least 10 of 12 introduced (4 days: d = 0..3)
     expect(familyProgress(c.cards, 'mul-2', c.states, c.settings)).toBeGreaterThanOrEqual(0.8);
   });
 

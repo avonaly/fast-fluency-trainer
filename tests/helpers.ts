@@ -45,7 +45,7 @@ export async function runSession(
   c: Controller,
   clock: FakeClock,
   answerFor: (card: Card) => number = (card) => card.answer,
-  thinkMs: (card: Card) => number = () => 2000,
+  thinkMs: (card: Card) => number = () => 2300,
 ) {
   const s = c.startSession(clock.ms);
   let card: Card | null;

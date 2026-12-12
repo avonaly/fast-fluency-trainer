@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { Controller } from './app/controller';
-import { BUILD_ID, ensurePersistence, registerServiceWorker } from './app/platform';
+import { BUILD_ID, ensurePersistence, localSessionStore, registerServiceWorker } from './app/platform';
 import { SyncClient } from './app/sync';
 import { IdbRepo } from './storage/idb';
 import { App } from './ui/App';
@@ -19,7 +19,7 @@ async function main() {
   const root = document.getElementById('app')!;
   try {
     const repo = await IdbRepo.open();
-    const c = new Controller(repo, { now: () => new Date(), uuid, appVersion: BUILD_ID });
+    const c = new Controller(repo, { now: () => new Date(), uuid, appVersion: BUILD_ID, sessionStore: localSessionStore });
     await c.init();
     const s = new SyncClient(c, repo, { apiBase: import.meta.env.VITE_API_BASE ?? `${import.meta.env.BASE_URL}api/` });
     await s.load();

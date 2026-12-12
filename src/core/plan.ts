@@ -2,7 +2,10 @@ import { dayStart, nextDayStart } from './day';
 import { familyOrder } from './deck';
 import type { StateMap } from './scheduler';
 import { isSuspended } from './unlock';
-import type { Card, Settings } from './types';
+import { Easy, type Card, type Settings } from './types';
+
+/** Hard ceiling on new cards per day as a multiple of `newPerDay` when Easy cards are replaced. */
+export const MAX_NEW_MULTIPLIER = 4;
 
 function deckEnabled(card: Card, s: Settings): boolean {
   return s.decks[card.deckId]?.enabled ?? true;
@@ -24,6 +27,25 @@ export function newIntroducedToday(states: StateMap, settings: Settings, now: Da
   let n = 0;
   for (const s of states.values()) if (new Date(s.introducedAt).getTime() >= start) n++;
   return n;
+}
+
+/**
+ * How many more new cards can still be introduced today. Easy first-sight
+ * cards don't consume the `newPerDay` budget, up to `newPerDay * MAX_NEW_MULTIPLIER`.
+ */
+export function newRoomToday(states: StateMap, settings: Settings, now: Date): number {
+  const start = dayStart(now, settings.dayStartHour).getTime();
+  let total = 0;
+  let paid = 0;
+  for (const s of states.values()) {
+    if (new Date(s.introducedAt).getTime() >= start) {
+      total++;
+      if (s.introducedRating !== Easy) paid++;
+    }
+  }
+  const byBudget = Math.max(0, settings.newPerDay - paid);
+  const byCeiling = Math.max(0, settings.newPerDay * MAX_NEW_MULTIPLIER - total);
+  return Math.min(byBudget, byCeiling);
 }
 
 /**
@@ -101,7 +123,7 @@ export interface Plan {
 export function planSession(cards: Card[], states: StateMap, settings: Settings, now: Date): Plan {
   const cap = settings.maxReviewsPerSession;
   const due = dueCards(cards, states, settings, now);
-  const room = Math.max(0, settings.newPerDay - newIntroducedToday(states, settings, now));
+  const room = newRoomToday(states, settings, now);
   const news = newCandidates(cards, states, settings).slice(0, Math.min(room, Math.max(0, cap - due.length)));
   const reviews = due.slice(0, Math.max(0, cap - news.length));
   return { queue: separatePartners(interleave(reviews, news)), dueCount: reviews.length, newCount: news.length };
