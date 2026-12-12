@@ -6,6 +6,11 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 28 - 2026-12-12
+
+### Changed
+- **Faster CI/preview builds:** `npm run build:ci` now runs `npm run build` without re-running unit tests, and non-production Workers CI builds skip `git fetch --unshallow` and commit counting (`Build preview`).
+
 ## Build 27 - 2026-12-12
 
 ### Fixed

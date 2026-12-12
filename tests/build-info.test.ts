@@ -51,10 +51,12 @@ describe('build number', () => {
     expect(buildInfo({ cwd: clone, env: {} }).number).toBe('unknown');
   });
 
-  it('uses the CI commit and branch when Workers Builds provides them, and never marks CI builds dirty', () => {
+  it('uses the CI commit and branch when Workers Builds provides them, skips commit count on non-prod branches, and never marks CI builds dirty', () => {
     const dir = repo(1);
     writeFileSync(join(dir, 'f.txt'), 'changed');
-    const info = buildInfo({ cwd: dir, env: { WORKERS_CI: '1', WORKERS_CI_COMMIT_SHA: 'abcdef0123456789', WORKERS_CI_BRANCH: 'feature-x' } });
-    expect(info).toMatchObject({ number: '1', commit: 'abcdef0', branch: 'feature-x', dirty: false });
+    const preview = buildInfo({ cwd: dir, env: { WORKERS_CI: '1', WORKERS_CI_COMMIT_SHA: 'abcdef0123456789', WORKERS_CI_BRANCH: 'feature-x' } });
+    expect(preview).toMatchObject({ number: 'preview', commit: 'abcdef0', branch: 'feature-x', dirty: false });
+    const prod = buildInfo({ cwd: dir, env: { WORKERS_CI: '1', WORKERS_CI_COMMIT_SHA: 'abcdef0123456789', WORKERS_CI_BRANCH: 'main' } });
+    expect(prod).toMatchObject({ number: '1', commit: 'abcdef0', branch: 'main', dirty: false });
   });
 });

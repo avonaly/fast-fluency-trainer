@@ -13,7 +13,7 @@
 | Preview OAuth storage | Workers KV `fast-fluency-trainer-oauth-preview` (id `4832a2d87b0e40cc8ae547bef57310a7`), used by preview builds (`[[previews.kv_namespaces]]`) |
 | CI/CD | Cloudflare Workers Builds, connected to GitHub `avonaly/fast-fluency-trainer` |
 | Production branch | `main` (also the GitHub default branch) |
-| Build command | `npm run build:ci` (unit tests, then type-check and build) |
+| Build command | `npm run build:ci` (type-check and build; tests are run locally before committing) |
 | Deploy command | `npx wrangler deploy` |
 | Preview builds | On, for every branch except `main`: `npm run build:ci`, then `npx wrangler preview` |
 | Root directory | repository root |
@@ -33,7 +33,7 @@ The Workers Builds settings live in the Cloudflare dashboard, under Workers & Pa
    - In the app's parent view, *This device → App build* shows the new build number and commit after the app has been relaunched. Updates apply on the next launch, or with *Update now*. A preview build also names its branch there.
 6. Optionally tag the release with its build number, e.g. `git tag build-12 && git push origin build-12`.
 
-**Build numbers.** `scripts/build-info.mjs` computes them at build time as `git rev-list --count HEAD`, and every build log prints a `[build-info]` line. If the build machine's clone is shallow, the script fetches the full history first, and it shows `Build unknown` rather than a wrong number. This relies on `main` staying linear: fast-forward merges only, never force-push.
+**Build numbers.** `scripts/build-info.mjs` computes them at build time as `git rev-list --count HEAD` on `main` (and locally), and every build log prints a `[build-info]` line. Non-production CI builds (previews) skip commit counting and use `Build preview`. If a `main` CI clone is shallow, the script fetches the full history first, and it shows `Build unknown` rather than a wrong number. This relies on `main` staying linear: fast-forward merges only, never force-push.
 
 ### Previews
 

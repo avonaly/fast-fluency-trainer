@@ -23,22 +23,28 @@ export function buildInfo({ cwd = process.cwd(), env = process.env } = {}) {
     dirty: false,
     time: new Date().toISOString(),
   };
-  try {
-    if (git('rev-parse --is-shallow-repository') === 'true') {
-      try {
-        git('fetch --unshallow --quiet');
-      } catch {
-        /* checked below */
+  const isNonProdCi = Boolean(env.WORKERS_CI && info.branch && info.branch !== 'main');
+  if (isNonProdCi && !info.number) info.number = 'preview';
+  if (!(isNonProdCi && info.commit && info.branch)) {
+    try {
+      if (!isNonProdCi && git('rev-parse --is-shallow-repository') === 'true') {
+        try {
+          git('fetch --unshallow --quiet');
+        } catch {
+          /* checked below */
+        }
       }
+      if (!info.number && !isNonProdCi) {
+        const shallow = git('rev-parse --is-shallow-repository') === 'true';
+        if (!shallow) info.number = git('rev-list --count HEAD');
+      }
+      if (!info.commit) info.commit = git('rev-parse --short=7 HEAD');
+      if (!info.branch) info.branch = git('rev-parse --abbrev-ref HEAD');
+      // Only for local builds: mark uncommitted changes.
+      if (!env.WORKERS_CI) info.dirty = git('status --porcelain') !== '';
+    } catch {
+      /* not a git checkout */
     }
-    const shallow = git('rev-parse --is-shallow-repository') === 'true';
-    if (!info.number && !shallow) info.number = git('rev-list --count HEAD');
-    if (!info.commit) info.commit = git('rev-parse --short=7 HEAD');
-    if (!info.branch) info.branch = git('rev-parse --abbrev-ref HEAD');
-    // Only for local builds: mark uncommitted changes.
-    if (!env.WORKERS_CI) info.dirty = git('status --porcelain') !== '';
-  } catch {
-    /* not a git checkout */
   }
   if (!info.number) info.number = 'unknown';
   if (!info.commit) info.commit = 'unknown';
