@@ -6,6 +6,8 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 37 - 2026-12-12
+
 ### Changed
 - **Deck speed settings wording:** replaced *“Easy” under* / *“Good” up to* / *“Again” over* with three consistent upper bounds (*Easy up to*, *Good up to*, *Hard up to*), styled FSRS rating names (*Easy*, *Good*, *Hard*, *Again*) as inline badges, and clarified the explanatory note below.
 - **Auto-pause after 30 s:** practice now automatically pauses if a card sits unanswered for 30 s, deferring the card back into the session queue instead of grading a distracted answer.
