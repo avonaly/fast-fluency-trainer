@@ -5,12 +5,13 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { app, isOAuthPath } from '../src/app';
 import { memoryKv } from './memoryKv';
 import { sqliteDb } from './sqliteDb';
 
 const port = Number(process.env.PORT ?? 8787);
-const dist = new URL('../../dist/', import.meta.url).pathname;
+const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
 const db = sqliteDb(process.env.DB ?? ':memory:');
 const kv = memoryKv();
 const types: Record<string, string> = {

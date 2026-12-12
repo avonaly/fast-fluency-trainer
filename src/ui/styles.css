@@ -461,6 +461,7 @@ button {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  min-height: 40px;
 }
 .parent .body {
   flex: 1;

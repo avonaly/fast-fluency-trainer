@@ -289,6 +289,24 @@ try {
     await step('a parent’s phone joins with the code and opens on progress', async () => {
       await pp.goto(URL);
       await pp.getByTestId('home-join').tap();
+      const layout = await pp.evaluate(() => {
+        const head = document.querySelector('[data-testid="join-screen"] .head').getBoundingClientRect();
+        const body = document.querySelector('[data-testid="join-screen"] .body');
+        const bodyRect = body.getBoundingClientRect();
+        const form = document.querySelector('[data-testid="join-form"]').getBoundingClientRect();
+        return {
+          headTop: head.top,
+          headBottom: head.bottom,
+          bodyTop: bodyRect.top,
+          overflowY: getComputedStyle(body).overflowY,
+          formLeft: form.left,
+          formRightGap: innerWidth - form.right,
+        };
+      });
+      assert.equal(layout.headTop, 0, JSON.stringify(layout));
+      assert.ok(layout.bodyTop >= layout.headBottom - 0.5, JSON.stringify(layout));
+      assert.equal(layout.overflowY, 'auto', JSON.stringify(layout));
+      assert.ok(layout.formLeft >= 16 && layout.formRightGap >= 16, JSON.stringify(layout));
       await pp.getByTestId('join-code').fill(code);
       await pp.getByTestId('role-parent').check();
       await pp.getByTestId('join-submit').tap();

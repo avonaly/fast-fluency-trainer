@@ -6,6 +6,9 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+### Fixed
+- **Initial family joining screen:** wrapped the join view in the parent header and scrollable body layout with a card panel so it has proper safe-area spacing, padding, max-width, and scrolling.
+
 ## Build 25 - 2026-12-11
 
 ### Fixed

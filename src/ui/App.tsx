@@ -59,21 +59,31 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
 
   if (view === 'join')
     return (
-      <div class="parent">
-        <h1>Join a family</h1>
-        <p>Paste the link or code from the device that already has sync turned on (Grown-ups → Sync between devices → Add a device).</p>
-        <JoinForm
-          s={s}
-          initial={urlKey ?? ''}
-          onDone={(role) => {
-            history.replaceState(null, '', location.pathname);
-            setView(role === 'parent' ? 'parent' : 'home');
-          }}
-          onCancel={() => {
-            history.replaceState(null, '', location.pathname);
-            setView('home');
-          }}
-        />
+      <div class="parent" data-testid="join-screen">
+        <header class="head">
+          <div class="head-in">
+            <h1>Join a family</h1>
+          </div>
+        </header>
+        <div class="body">
+          <div class="body-in">
+            <p>Paste the link or code from the device that already has sync turned on (Grown-ups → Sync between devices → Add a device).</p>
+            <div class="panel">
+              <JoinForm
+                s={s}
+                initial={urlKey ?? ''}
+                onDone={(role) => {
+                  history.replaceState(null, '', location.pathname);
+                  setView(role === 'parent' ? 'parent' : 'home');
+                }}
+                onCancel={() => {
+                  history.replaceState(null, '', location.pathname);
+                  setView('home');
+                }}
+              />
+            </div>
+          </div>
+        </div>
       </div>
     );
 
