@@ -74,7 +74,7 @@ function providerOptions(origin: string, opts: AppOptions): OAuthProviderOptions
       resource: `${origin}/mcp`,
       authorization_servers: [origin],
       bearer_methods_supported: ['header'],
-      resource_name: 'Number Facts',
+      resource_name: 'Fast Fluency',
     },
     clientIdMetadataDocumentEnabled: true,
     accessTokenTTL: 3600,
@@ -199,8 +199,8 @@ function consentPage(d: ConsentDescription, handle: string, query: string, error
     ? `Published by <strong>${esc(d.clientDomain)}</strong>.`
     : 'This app registered itself; its name is not verified.';
   return page(
-    `Connect ${d.clientName} to Number Facts`,
-    `<h1>Connect <strong>${name}</strong> to Number Facts?</h1>
+    `Connect ${d.clientName} to Fast Fluency`,
+    `<h1>Connect <strong>${name}</strong> to Fast Fluency?</h1>
 <p>${who} Access will be sent to <strong>${esc(d.redirectHost)}</strong>.</p>
 ${d.redirectIsLoopback ? '<p class="box warn"><strong>This sends access to an app on your computer.</strong> Continue only if you just started connecting from it.</p>' : ''}
 ${error ? `<p class="box err">${esc(error)}</p>` : ''}
@@ -221,7 +221,7 @@ ${error ? `<p class="box err">${esc(error)}</p>` : ''}
 }
 
 const errorPage = (message: string, status = 400) =>
-  page('Number Facts', `<h1>Couldn’t connect</h1><p class="box err">${esc(message)}</p><p>Start connecting again from the app that sent you here.</p>`, undefined, status);
+  page('Fast Fluency', `<h1>Couldn’t connect</h1><p class="box err">${esc(message)}</p><p>Start connecting again from the app that sent you here.</p>`, undefined, status);
 
 async function authorize(req: Request, env: InnerEnv): Promise<Response> {
   const url = new URL(req.url);

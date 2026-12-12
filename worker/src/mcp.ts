@@ -28,7 +28,7 @@ export const SCOPE_READ = 'progress:read';
 export const SCOPE_WRITE = 'progress:write';
 
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-export const SERVER_INFO = { name: 'number-facts', title: 'Number Facts', version: '1' };
+export const SERVER_INFO = { name: 'fast-fluency', title: 'Fast Fluency', version: '1' };
 
 // Same 12-dot mark as public/favicon.svg, inlined so MCP clients can render it
 // without a separate fetch (and even on local http:// origins).
@@ -62,7 +62,7 @@ export function serverInfo(origin: string) {
   };
 }
 
-const INSTRUCTIONS = `Number Facts is a spaced-repetition app in which a young child practises arithmetic facts (times tables, adding and subtracting to 20) by typing answers. This server reads one family's synced progress and can change its settings and custom decks.
+const INSTRUCTIONS = `Fast Fluency is a spaced-repetition app in which a young child practises arithmetic facts (times tables, adding and subtracting to 20) by typing answers. This server reads one family's synced progress and can change its settings and custom decks.
 - Facts ("cards") have stable ids such as "mul-7-8" (7 × 8) or "add-3-5". Facts are grouped into families (e.g. "mul-7", the 7 times table) that unlock one at a time per deck.
 - Scheduling is FSRS: stability is the number of days after which recall is expected to be 90%; a fact counts as learned at stability ≥ unlockStabilityDays (default 7) and mastered at 30.
 - Accuracy is first-try-of-the-day accuracy; latency is the median time of correct first tries.

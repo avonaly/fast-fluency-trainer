@@ -1,4 +1,4 @@
-# Number Facts: a fact-fluency trainer
+# Fast Fluency: a fact-fluency trainer
 
 A small, local-first PWA that drills a child on arithmetic facts (times tables 2–12, addition and subtraction to 20) with spaced repetition (FSRS), typed answers on a big number pad and a parent view. It works offline. An optional sync server (a Cloudflare Worker) keeps a copy so several devices, such as the child's iPad and a parent's phone, share the same progress. There are no accounts.
 
@@ -8,7 +8,7 @@ A small, local-first PWA that drills a child on arithmetic facts (times tables 2
 
 1. Open the site in **Safari**.
 2. Tap **Share** (the square with an arrow), then **Add to Home Screen**, then **Add**.
-3. Open **Facts** from the home screen and practise **only from there**. Safari and the home-screen app keep separate storage, so progress made in a Safari tab does not carry over. The app shows a reminder when it is opened in a Safari tab.
+3. Open **Fast Fluency** from the home screen and practise **only from there**. Safari and the home-screen app keep separate storage, so progress made in a Safari tab does not carry over. The app shows a reminder when it is opened in a Safari tab.
 
 **Parent view:** press and hold the faint gear in the top-right corner for 2 seconds. A tap does nothing, so a child won't open it by accident. A small orange dot on the gear means a backup is due or an app update is waiting.
 
@@ -26,8 +26,8 @@ A small, local-first PWA that drills a child on arithmetic facts (times tables 2
 **AI assistant (optional):** with sync on, an AI assistant that supports remote MCP servers with OAuth (Claude, for example) can read the progress and change settings through a custom connector (an MCP server in the same Worker).
 
 1. In your assistant, add a custom connector (a remote MCP server). In Claude this is **Settings → Connectors → Add custom connector**; on a Team or Enterprise plan an owner may have to add it for the organization first.
-2. Name it *Number Facts* and enter the URL `https://fast-fluency-trainer.avonaly.workers.dev/mcp`. Leave the advanced OAuth fields empty: the assistant registers itself.
-3. Choose **Connect**. A Number Facts page opens and asks for the **family link or code** (parent view → *Sync between devices* → *Add a device…*). It shows which app is asking and where access goes, and what it may do. *See progress* is always granted. *Change settings* is ticked by default: untick it for read-only access. Then tap **Allow**.
+2. Name it *Fast Fluency* and enter the URL `https://fast-fluency-trainer.avonaly.workers.dev/mcp`. Leave the advanced OAuth fields empty: the assistant registers itself.
+3. Choose **Connect**. A Fast Fluency page opens and asks for the **family link or code** (parent view → *Sync between devices* → *Add a device…*). It shows which app is asking and where access goes, and what it may do. *See progress* is always granted. *Change settings* is ticked by default: untick it for read-only access. Then tap **Allow**.
 4. Ask the assistant things like "Which times-table facts is she slowest on?", "What's due tomorrow?" or "Give her 4 new facts a day and suspend the 12s for now".
 
 - The assistant can read per-fact and per-family progress (accuracy, answer times, FSRS stability, due dates), practice sessions, what is due, unlocks, settings and decks. It can change new facts per day, session limits, deck order and per-deck settings, unlock and suspend families and facts, and add or update custom decks. It can never record answers or change practice history.

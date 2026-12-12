@@ -573,7 +573,7 @@ function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: Dec
 async function exportBackup(c: Controller, flash: (m: string) => void) {
   const b = c.backup();
   const json = JSON.stringify(b);
-  const name = `number-facts-backup-${b.exportedAt.slice(0, 10)}.json`;
+  const name = `fast-fluency-backup-${b.exportedAt.slice(0, 10)}.json`;
   const file = new File([json], name, { type: 'application/json' });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   try {

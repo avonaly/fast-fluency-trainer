@@ -199,7 +199,7 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
           <div class="btns">
             <CopyButton text={link} flash={flash} />
             {'share' in navigator && (
-              <button type="button" class="btn" onClick={() => void navigator.share({ url: link, title: 'Number Facts family link' }).catch(() => undefined)}>
+              <button type="button" class="btn" onClick={() => void navigator.share({ url: link, title: 'Fast Fluency family link' }).catch(() => undefined)}>
                 Share link…
               </button>
             )}

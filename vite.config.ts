@@ -31,8 +31,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['apple-touch-icon.png', 'favicon.ico', 'favicon.svg'],
       manifest: {
-        name: 'Number Facts',
-        short_name: 'Facts',
+        name: 'Fast Fluency',
+        short_name: 'Fast Fluency',
         description: 'Short daily practice of times tables and number facts.',
         display: 'standalone',
         orientation: 'portrait',

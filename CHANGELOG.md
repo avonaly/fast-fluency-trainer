@@ -6,6 +6,11 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 32 - 2026-12-12
+
+### Changed
+- The app is renamed from Number Facts to Fast Fluency (page title, installed app name, sync link title, connector and consent page text, backup file name). Storage keys, sync identifiers and the Worker name are unchanged.
+
 ## Build 31 - 2026-12-12
 
 ### Added
