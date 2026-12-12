@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Controller } from '../app/controller';
+import { INTERRUPTION_MS } from '../core/rating';
 import type { Card } from '../core/types';
 import { Hint, hasHint } from './Hint';
 import { HoldButton } from './HoldButton';
@@ -75,6 +76,14 @@ export function Study({
       window.removeEventListener('pagehide', onPageHide);
     };
   }, [c, session]);
+
+  useEffect(() => {
+    if (paused || !card || phase !== 'card') return;
+    const id = window.setTimeout(() => {
+      if (!busy.current) pause();
+    }, INTERRUPTION_MS);
+    return () => window.clearTimeout(id);
+  }, [paused, card, phase]);
 
   const advance = () => {
     window.clearTimeout(timer.current);

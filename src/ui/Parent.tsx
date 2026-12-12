@@ -590,7 +590,7 @@ function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: Dec
             Correct answers slower than <GradeBadge grade="Hard" /> (up to 30 s) are rated <GradeBadge grade="Again" /> and quietly shown again later in the session.{' '}
           </>
         )}
-        Over 30 s counts as interrupted (<GradeBadge grade="Good" />). Multi-digit answers get +{ds.perExtraDigitMs / 1000} s per extra digit.
+        After 30 s without an answer, practice pauses automatically. Multi-digit answers get +{ds.perExtraDigitMs / 1000} s per extra digit.
       </p>
     </div>
   );
