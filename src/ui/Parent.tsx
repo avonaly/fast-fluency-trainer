@@ -13,6 +13,21 @@ import { SyncPanel, useSync } from './SyncPanel';
 
 const fmtDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'never';
+const fmtShortDate = (iso: string, now: Date) => {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  });
+};
+const fmtDue = (iso: string, isDue: boolean, now: Date) => {
+  if (!isDue) return `Next due ${fmtShortDate(iso, now)}`;
+  const d = new Date(iso);
+  const dueDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return dueDay < today ? `Due today (since ${fmtShortDate(iso, now)})` : 'Due today';
+};
 const fmtSec = (ms: number | null) => (ms === null ? '–' : `${(ms / 1000).toFixed(1)} s`);
 const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`);
 
@@ -58,6 +73,7 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
     setMsg(m);
     window.setTimeout(() => setMsg(null), 4000);
   };
+  const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   return (
     <div class="parent" data-testid="parent">
@@ -68,6 +84,17 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
             {s.role === 'parent' ? 'Practise on this device' : 'Back to practice'}
           </button>
         </div>
+        <nav class="jump-nav" aria-label="Sections">
+          <button type="button" onClick={() => jumpTo('sec-progress')}>
+            Progress
+          </button>
+          <button type="button" onClick={() => jumpTo('sec-settings')}>
+            Settings
+          </button>
+          <button type="button" onClick={() => jumpTo('sec-sync')}>
+            Sync &amp; backup
+          </button>
+        </nav>
       </header>
       {msg && (
         <div class="toast" role="status" data-testid="toast">
@@ -99,13 +126,13 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
       <div class="stats">
         <Stat n={n.dueToday} l="due today" />
         <Stat n={n.reviewsToday} l="answers today" />
-        <Stat n={n.reviewsThisWeek} l="answers, last 7 days" />
+        <Stat n={n.reviewsThisWeek} l="7-day answers" />
         <Stat n={n.new} l="new (not seen)" />
         <Stat n={n.learning} l="learning (< 7 days)" />
         <Stat n={n.review} l="learned (≥ 7 days)" />
       </div>
 
-      <h2>Progress</h2>
+      <h2 id="sec-progress">Progress</h2>
       <div class="legend">
         {(['locked', 'new', 'learning', 'learned', 'mastered', 'suspended'] as LearnState[]).map((s) => (
           <span key={s}>
@@ -119,12 +146,12 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
         </span>
       </div>
       {c.decks.map((d) => (
-        <DeckProgress key={d.deckId} c={c} deck={d} stats={stats} due={due} />
+        <DeckProgress key={d.deckId} c={c} deck={d} stats={stats} due={due} now={now} />
       ))}
 
         </div>
         <div class="col">
-      <h2>Settings</h2>
+      <h2 id="sec-settings">Settings</h2>
       {(GENERAL.some((f) => f.get(c.settings) !== f.get(REC)) || c.decks.some((d) => speedsDiffer(c.settings.decks[d.deckId]))) && (
         <p class="muted small rec-legend" data-testid="rec-legend">
           <i class="rec-dot" /> marks a setting that differs from the recommended value.
@@ -150,7 +177,7 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
         <DeckSettingsPanel key={d.deckId} c={c} deck={d} first={i === 0} flash={flash} />
       ))}
 
-      <h2>Sync between devices</h2>
+      <h2 id="sec-sync">Sync between devices</h2>
       <SyncPanel s={s} flash={flash} />
 
       <h2>Backup and decks</h2>
@@ -159,7 +186,7 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
           <span>Last backed up</span>
           <b data-testid="last-backup">{fmtDate(c.settings.lastBackupAt)}</b>
         </div>
-        <div class="btns" style={{ marginTop: '8px' }}>
+        <div class="btns pair" style={{ marginTop: '8px' }}>
           <button type="button" class="btn primary" data-testid="export" onClick={() => void exportBackup(c, flash)}>
             Export backup
           </button>
@@ -354,7 +381,19 @@ function NumField({
 const ID_RE = /^(mul|add|sub)-(\d+)-(\d+)$/;
 const OP_TITLE: Record<string, string> = { mul: 'Multiplication (row × column)', add: 'Addition (row + column)', sub: 'Subtraction (row − column)' };
 
-function DeckProgress({ c, deck, stats, due }: { c: Controller; deck: DeckFile; stats: Map<string, CardStats>; due: Set<string> }) {
+function DeckProgress({
+  c,
+  deck,
+  stats,
+  due,
+  now,
+}: {
+  c: Controller;
+  deck: DeckFile;
+  stats: Map<string, CardStats>;
+  due: Set<string>;
+  now: Date;
+}) {
   const [sel, setSel] = useState<string | null>(null);
   const cards = c.cards.filter((x) => x.deckId === deck.deckId);
   const byOp = new Map<string, Card[]>();
@@ -382,6 +421,7 @@ function DeckProgress({ c, deck, stats, due }: { c: Controller; deck: DeckFile; 
   };
   const fams = familyOrder(cards);
   const next = fams.find((f) => !c.settings.unlockedFamilies.includes(f));
+  const unlockedCount = fams.filter((f) => c.settings.unlockedFamilies.includes(f)).length;
   return (
     <div class="panel">
       <h3 style={{ marginTop: 0 }}>{deck.name}</h3>
@@ -390,7 +430,7 @@ function DeckProgress({ c, deck, stats, due }: { c: Controller; deck: DeckFile; 
         const rows = [...new Set(list.map((x) => Number(ID_RE.exec(x.id)![2])))].sort((a, b) => a - b);
         const cols = [...new Set(list.map((x) => Number(ID_RE.exec(x.id)![3])))].sort((a, b) => a - b);
         return (
-          <div key={op}>
+          <div class="op-grid" key={op}>
             <div class="muted small">{OP_TITLE[op]}</div>
             <div class="grid-wrap">
               <table class="grid" data-testid={`grid-${op}`}>
@@ -422,57 +462,95 @@ function DeckProgress({ c, deck, stats, due }: { c: Controller; deck: DeckFile; 
           </tbody>
         </table>
       )}
-      {selected && <CardDetail c={c} card={selected} st={stats.get(selected.id)} />}
-
-      <h3>Families</h3>
-      {fams.map((f) => {
-        const unlocked = c.settings.unlockedFamilies.includes(f);
-        const susp = c.settings.suspendedFamilies.includes(f);
-        const p = familyProgress(cards, f, c.states, c.settings);
-        return (
-          <div class="fam" key={f}>
-            <span style={{ flex: 1 }}>
-              {deck.familyNames?.[f] ?? f} <span class="muted small">{susp ? 'suspended' : unlocked ? '' : 'locked'}</span>
-            </span>
-            {unlocked && (
-              <span class="bar" title={`${Math.round(p * 100)}% learned`}>
-                <div style={{ width: `${p * 100}%` }} />
-              </span>
-            )}
-            <button type="button" class="btn small" onClick={() => void c.toggleSuspendFamily(f)}>
-              {susp ? 'Resume' : 'Suspend'}
-            </button>
-          </div>
-        );
-      })}
-      {next && (
-        <div class="btns" style={{ marginTop: '10px' }}>
-          <button type="button" class="btn" onClick={() => void c.unlockNext(deck.deckId)}>
-            Unlock next family now ({deck.familyNames?.[next] ?? next})
-          </button>
-        </div>
+      {selected && (
+        <CardDetail
+          c={c}
+          card={selected}
+          st={stats.get(selected.id)}
+          isDue={due.has(selected.id)}
+          now={now}
+          onClose={() => setSel(null)}
+        />
       )}
+
+      <details class="families">
+        <summary>
+          <span>Families</span>
+          <span class="muted small">
+            {unlockedCount} of {fams.length} unlocked
+          </span>
+        </summary>
+        <div class="families-body">
+          {fams.map((f) => {
+            const unlocked = c.settings.unlockedFamilies.includes(f);
+            const susp = c.settings.suspendedFamilies.includes(f);
+            const p = familyProgress(cards, f, c.states, c.settings);
+            return (
+              <div class="fam" key={f}>
+                <div class="fam-info">
+                  <span>{deck.familyNames?.[f] ?? f}</span>
+                  {(susp || !unlocked) && <span class="muted small">{susp ? 'suspended' : 'locked'}</span>}
+                </div>
+                {unlocked && (
+                  <span class="bar" title={`${Math.round(p * 100)}% learned`}>
+                    <div style={{ width: `${p * 100}%` }} />
+                  </span>
+                )}
+                <button type="button" class="btn small" onClick={() => void c.toggleSuspendFamily(f)}>
+                  {susp ? 'Resume' : 'Suspend'}
+                </button>
+              </div>
+            );
+          })}
+          {next && (
+            <div class="btns" style={{ marginTop: '10px' }}>
+              <button type="button" class="btn" onClick={() => void c.unlockNext(deck.deckId)}>
+                Unlock next — {deck.familyNames?.[next] ?? next}
+              </button>
+            </div>
+          )}
+        </div>
+      </details>
     </div>
   );
 }
 
-function CardDetail({ c, card, st }: { c: Controller; card: Card; st: CardStats | undefined }) {
+function CardDetail({
+  c,
+  card,
+  st,
+  isDue,
+  now,
+  onClose,
+}: {
+  c: Controller;
+  card: Card;
+  st: CardStats | undefined;
+  isDue: boolean;
+  now: Date;
+  onClose: () => void;
+}) {
   const s = c.states.get(card.id);
   const susp = c.settings.suspendedCards.includes(card.id);
   return (
-    <div class="panel" style={{ background: 'var(--bg)' }}>
-      <b>
-        {card.prompt} = {card.answer}
-      </b>
+    <div class="panel card-detail" data-testid="card-detail">
+      <div class="card-detail-head">
+        <b>
+          {card.prompt} = {card.answer}
+        </b>
+        <button type="button" class="icon-close" aria-label="Close card details" onClick={onClose}>
+          ×
+        </button>
+      </div>
       <div class="small">
-        Accuracy (first try each day): {pct(st?.accuracy ?? null)} · median time: {fmtSec(st?.medianMs ?? null)} · answers: {st?.attempts ?? 0}
+        Accuracy (first try): {pct(st?.accuracy ?? null)} · Median time: {fmtSec(st?.medianMs ?? null)} · Answers: {st?.attempts ?? 0}
       </div>
       {s && (
         <div class="small muted">
-          Stability {s.stability.toFixed(1)} d · next due {fmtDate(s.due)} · lapses {s.lapses} · {s.consecutiveCorrect} correct in a row
+          Stability: {s.stability.toFixed(1)} d · {fmtDue(s.due, isDue, now)} · Lapses: {s.lapses} · {s.consecutiveCorrect} in a row
         </div>
       )}
-      <button type="button" class="btn small" style={{ marginTop: '6px' }} onClick={() => void c.toggleSuspendCard(card.id)}>
+      <button type="button" class="btn small" style={{ marginTop: '8px' }} onClick={() => void c.toggleSuspendCard(card.id)}>
         {susp ? 'Resume card' : 'Suspend card'}
       </button>
     </div>
@@ -499,7 +577,7 @@ function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: Dec
   };
   return (
     <div class="panel">
-      <div class="field">
+      <div class="field deck-head">
         <b>{deck.name}</b>
         <span class="btns">
           {!first && (
@@ -508,10 +586,10 @@ function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: Dec
               class="btn small"
               onClick={() => c.updateSettings({ deckOrder: [deck.deckId, ...c.settings.deckOrder.filter((d) => d !== deck.deckId)] })}
             >
-              New facts from here first
+              Move to first
             </button>
           )}
-          {first && <span class="muted small">new facts come from here first</span>}
+          {first && <span class="pill">First for new facts</span>}
         </span>
       </div>
       <label class="field">

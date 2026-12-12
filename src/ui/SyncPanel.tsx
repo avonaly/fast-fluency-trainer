@@ -83,7 +83,7 @@ export function JoinForm({ s, initial = '', onDone, onCancel }: { s: SyncClient;
         </label>
       </fieldset>
       {err && <div class="panel warn">{err}</div>}
-      <div class="btns">
+      <div class="btns pair">
         <button type="submit" class="btn primary" disabled={busy || !code.trim()} data-testid="join-submit">
           {busy ? 'Joining…' : 'Join'}
         </button>
@@ -98,21 +98,35 @@ export function JoinForm({ s, initial = '', onDone, onCancel }: { s: SyncClient;
   );
 }
 
-function CopyButton({ text, flash }: { text: string; flash: (m: string) => void }) {
+function CopyButton({
+  text,
+  flash,
+  label = 'Copy link',
+  copiedMsg = 'Link copied.',
+  testId = 'copy-link',
+  small = false,
+}: {
+  text: string;
+  flash: (m: string) => void;
+  label?: string;
+  copiedMsg?: string;
+  testId?: string;
+  small?: boolean;
+}) {
   const [state, setState] = useState<'idle' | 'ok' | 'fail'>('idle');
   return (
     <button
       type="button"
-      class={`btn ${state === 'ok' ? 'ok' : ''}`}
-      data-testid="copy-link"
+      class={`btn ${small ? 'small ' : ''}${state === 'ok' ? 'ok' : ''}`}
+      data-testid={testId}
       onClick={async () => {
         const ok = await copy(text);
         setState(ok ? 'ok' : 'fail');
-        flash(ok ? 'Link copied.' : 'Copy failed: select the code instead.');
+        flash(ok ? copiedMsg : 'Copy failed: select the text instead.');
         window.setTimeout(() => setState('idle'), 2500);
       }}
     >
-      {state === 'ok' ? 'Copied ✓' : state === 'fail' ? 'Copy failed' : 'Copy link'}
+      {state === 'ok' ? 'Copied ✓' : state === 'fail' ? 'Copy failed' : label}
     </button>
   );
 }
@@ -133,7 +147,7 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
         {joining ? (
           <JoinForm s={s} onDone={() => { setJoining(false); flash('Joined. This device now syncs with the family.'); }} onCancel={() => setJoining(false)} />
         ) : (
-          <div class="btns">
+          <div class="btns pair">
             <button
               type="button"
               class="btn primary"
@@ -179,7 +193,7 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
           <option value="parent">parent’s device</option>
         </select>
       </label>
-      <div class="btns" style={{ marginTop: '8px' }}>
+      <div class="btns pair" style={{ marginTop: '8px' }}>
         <button type="button" class="btn" disabled={st.syncing} onClick={() => void s.syncNow()} data-testid="sync-now">
           {st.syncing ? 'Syncing…' : 'Sync now'}
         </button>
@@ -209,7 +223,7 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
       )}
       <AssistantAccess s={s} flash={flash} />
       <h3>Stop syncing</h3>
-      <div class="btns">
+      <div class="btns pair">
         <button
           type="button"
           class="btn"
@@ -260,8 +274,12 @@ function AssistantAccess({ s, flash }: { s: SyncClient; flash: (m: string) => vo
     <div data-testid="assistant-access">
       <h3>AI assistant access</h3>
       <p class="small">
-        An AI assistant can read progress and change settings when you add this as a custom MCP connector: <code>{url}</code>. It asks for the family code once. It can never record answers or change practice history.
+        An AI assistant can read progress and change settings when you add this MCP connector URL. It asks for the family code once and can never record answers or change practice history.
       </p>
+      <div class="url-chip">
+        <code>{url}</code>
+        <CopyButton text={url} label="Copy URL" copiedMsg="MCP URL copied." testId="copy-mcp-url" small flash={flash} />
+      </div>
       <p class="small" data-testid="assistant-connections">
         {err
           ? `Couldn’t check: ${err}`
@@ -273,29 +291,31 @@ function AssistantAccess({ s, flash }: { s: SyncClient; flash: (m: string) => vo
                   .map((c) => `${c.client} (${c.scope.includes('progress:write') ? 'read and change' : 'read only'}, since ${new Date(c.createdAt).toLocaleDateString()})`)
                   .join('; ')}`}
       </p>
-      <div class="btns">
-        <button
-          type="button"
-          class="btn danger"
-          disabled={busy}
-          data-testid="assistant-revoke"
-          onClick={async () => {
-            if (!confirm('Revoke all assistant access to this family? An assistant will need the family code again to reconnect.')) return;
-            setBusy(true);
-            try {
-              const n = await s.revokeAssistantAccess();
-              flash(n ? `Revoked ${n} assistant connection${n > 1 ? 's' : ''}.` : 'No assistant connections to revoke.');
-              await load();
-            } catch (e) {
-              flash(`Revoke failed: ${(e as Error).message}`);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Revoke all assistant access
-        </button>
-      </div>
+      {((list && list.length > 0) || err) && (
+        <div class="btns">
+          <button
+            type="button"
+            class="btn danger"
+            disabled={busy}
+            data-testid="assistant-revoke"
+            onClick={async () => {
+              if (!confirm('Revoke all assistant access to this family? An assistant will need the family code again to reconnect.')) return;
+              setBusy(true);
+              try {
+                const n = await s.revokeAssistantAccess();
+                flash(n ? `Revoked ${n} assistant connection${n > 1 ? 's' : ''}.` : 'No assistant connections to revoke.');
+                await load();
+              } catch (e) {
+                flash(`Revoke failed: ${(e as Error).message}`);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Revoke all assistant access
+          </button>
+        </div>
+      )}
     </div>
   );
 }

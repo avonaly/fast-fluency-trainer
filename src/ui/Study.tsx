@@ -119,19 +119,16 @@ export function Study({
   return (
     <div class="screen">
       <div class="topbar">
-        <button
-          type="button"
-          class="pause-btn"
-          aria-label="Pause"
-          data-testid="pause"
-          onClick={pause}
-          disabled={paused}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <rect x="6" y="4" width="4" height="16" rx="1.5" />
-            <rect x="14" y="4" width="4" height="16" rx="1.5" />
-          </svg>
-        </button>
+        {paused ? (
+          <div class="pause-slot" aria-hidden="true" />
+        ) : (
+          <button type="button" class="pause-btn" aria-label="Pause" data-testid="pause" onClick={pause}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16" rx="1.5" />
+              <rect x="14" y="4" width="4" height="16" rx="1.5" />
+            </svg>
+          </button>
+        )}
         <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
           <div style={{ transform: `scaleX(${total ? done / total : 0})` }} />
         </div>
@@ -139,7 +136,12 @@ export function Study({
       </div>
       {paused ? (
         <div class="center" data-testid="paused">
-          <div class="emoji">☕</div>
+          <svg class="pause-art" width="72" height="72" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M23 19c0-3 2-4 2-7M32 18c0-3 2-4 2-7M41 19c0-3 2-4 2-7" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round" opacity="0.65" />
+            <path d="M16 26h28v13c0 8.284-6.268 15-14 15s-14-6.716-14-15V26Z" fill="var(--gentle-bg)" stroke="var(--gentle)" stroke-width="3" stroke-linejoin="round" />
+            <path d="M44 30h4.5a5.5 5.5 0 0 1 0 11H44" stroke="var(--gentle)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M12 56h36" stroke="var(--gentle)" stroke-width="3" stroke-linecap="round" />
+          </svg>
           <h1 class="title">Paused</h1>
           <button type="button" class="big-btn" data-testid="resume" onClick={resume}>
             Continue

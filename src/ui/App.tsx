@@ -170,7 +170,7 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
         )}
         {c.events.length === 0 && !s.status.enabled && (
           <button type="button" class="link-btn" onClick={() => setView('join')} data-testid="home-join">
-            Already use this on another device? Join a family
+            Already on another device? Join a family
           </button>
         )}
       </div>
