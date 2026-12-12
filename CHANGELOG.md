@@ -6,6 +6,9 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+### Changed
+- **Deck speed settings wording:** replaced *“Easy” under* / *“Good” up to* / *“Again” over* with three consistent upper bounds (*Easy up to*, *Good up to*, *Hard up to*), styled FSRS rating names (*Easy*, *Good*, *Hard*, *Again*) as inline badges, and clarified the explanatory note below.
+
 ## Build 32 - 2026-12-12
 
 ### Changed

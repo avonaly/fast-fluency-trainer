@@ -366,7 +366,7 @@ export class Controller {
       if (was && ds.fastMs === was.fastMs && ds.slowMs === was.slowMs && ds.lapseMs === was.lapseMs) continue;
       const problem = deckThresholdProblem(ds);
       if (problem === 'fast-slow') throw new SettingsError('“Easy” must be faster than “Good”.');
-      if (problem === 'slow-lapse') throw new SettingsError('“Good” must be faster than “Again”.');
+      if (problem === 'slow-lapse') throw new SettingsError('“Good” must be faster than “Hard”.');
     }
     await this.saveSettings({ ...old, ...patch });
     if (old.requestRetention !== this.settings.requestRetention || old.maximumInterval !== this.settings.maximumInterval || old.dayStartHour !== this.settings.dayStartHour)

@@ -290,9 +290,9 @@ try {
     const commit = (loc, v) => loc.fill(v).then(() => loc.evaluate((el) => el.blur()));
     assert.equal(await page.getByTestId('rec-legend').count(), 0, 'a new install starts on the recommended values');
     const slow = page.locator('[data-testid="mul-slow"] input');
-    await commit(slow, '5'); // above "Again" (4 s)
+    await commit(slow, '5'); // above "Hard" (4 s)
     await page.getByTestId('toast').waitFor();
-    assert.match(await page.getByTestId('toast').innerText(), /Good.*faster than.*Again/);
+    assert.match(await page.getByTestId('toast').innerText(), /Good.*faster than.*Hard/);
     assert.equal(await slow.inputValue(), '2.5', 'the refused value is put back');
     const fast = page.locator('[data-testid="mul-fast"] input');
     await commit(fast, '1.5');

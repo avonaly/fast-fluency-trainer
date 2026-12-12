@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 import type { Controller } from '../app/controller';
 import type { SyncClient } from '../app/sync';
@@ -289,17 +290,19 @@ function NumField({
   step = 1,
   rec,
   unit = '',
+  placeholder,
   testId,
   onUse,
   onSet,
 }: {
-  label: string;
+  label: ComponentChildren;
   value: number | null;
   min: number;
   max: number;
   step?: number;
   rec?: number;
   unit?: string;
+  placeholder?: string;
   testId?: string;
   onUse?: () => void;
   onSet: (v: number) => void | Promise<unknown>;
@@ -328,7 +331,7 @@ function NumField({
         type="number"
         inputMode="decimal"
         value={shown}
-        placeholder={value === null ? 'off' : undefined}
+        placeholder={value === null ? (placeholder ?? 'off') : undefined}
         min={min}
         max={max}
         step={step}
@@ -476,6 +479,10 @@ function CardDetail({ c, card, st }: { c: Controller; card: Card; st: CardStats 
   );
 }
 
+function GradeBadge({ grade }: { grade: 'Easy' | 'Good' | 'Hard' | 'Again' }) {
+  return <span class={`grade g-${grade.toLowerCase()}`}>{grade}</span>;
+}
+
 function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: DeckFile; first: boolean; flash: (m: string) => void }) {
   const ds: DeckSettings = c.settings.decks[deck.deckId];
   if (!ds) return null;
@@ -512,7 +519,11 @@ function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: Dec
         <input type="checkbox" checked={ds.enabled} onChange={(e) => set({ enabled: (e.target as HTMLInputElement).checked })} />
       </label>
       <NumField
-        label="“Easy” under (s)"
+        label={
+          <>
+            <GradeBadge grade="Easy" /> up to (s)
+          </>
+        }
         value={sec(ds.fastMs)}
         rec={recSec('fastMs')}
         unit=" s"
@@ -523,7 +534,11 @@ function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: Dec
         onSet={(v) => set({ fastMs: Math.round(v * 1000) })}
       />
       <NumField
-        label="“Good” up to (s)"
+        label={
+          <>
+            <GradeBadge grade="Good" /> up to (s)
+          </>
+        }
         value={sec(ds.slowMs)}
         rec={recSec('slowMs')}
         unit=" s"
@@ -534,10 +549,15 @@ function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: Dec
         onSet={(v) => set({ slowMs: Math.round(v * 1000) })}
       />
       <NumField
-        label="“Again” over (s)"
+        label={
+          <>
+            <GradeBadge grade="Hard" /> up to (s)
+          </>
+        }
         value={sec(ds.lapseMs)}
         rec={recSec('lapseMs')}
         unit=" s"
+        placeholder="no limit"
         testId={`${deck.deckId}-lapse`}
         min={1.5}
         max={30}
@@ -560,11 +580,17 @@ function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: Dec
           </button>
         </div>
       )}
-      <p class="muted small" style={{ margin: '6px 0 0' }}>
-        {ds.lapseMs === undefined
-          ? 'Answers slower than Good rate Hard (“Again” is off). '
-          : 'Answers between Good and Again rate Hard; over Again (up to 30 s) rate Again and silently re-queue. '}
-        Answers over 30 s count as interrupted. Each extra answer digit gets {ds.perExtraDigitMs / 1000} s more.
+      <p class="muted small speed-note">
+        {ds.lapseMs === undefined ? (
+          <>
+            Correct answers slower than <GradeBadge grade="Good" /> are rated <GradeBadge grade="Hard" /> (no <GradeBadge grade="Again" /> cutoff).{' '}
+          </>
+        ) : (
+          <>
+            Correct answers slower than <GradeBadge grade="Hard" /> (up to 30 s) are rated <GradeBadge grade="Again" /> and quietly shown again later in the session.{' '}
+          </>
+        )}
+        Over 30 s counts as interrupted (<GradeBadge grade="Good" />). Multi-digit answers get +{ds.perExtraDigitMs / 1000} s per extra digit.
       </p>
     </div>
   );
