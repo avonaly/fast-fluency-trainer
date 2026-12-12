@@ -6,6 +6,11 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 29 - 2026-12-12
+
+### Added
+- **Preview database seeding CLI:** `npm run db:seed` (`scripts/seed-preview.mjs`) populates or resets a test family via `/api/sync` or emits D1 SQL with `--sql`, using presets (`fresh`, `steady`, `struggling`, `due-backlog`) and optional `.env.preview` config.
+
 ## Build 28 - 2026-12-12
 
 ### Changed

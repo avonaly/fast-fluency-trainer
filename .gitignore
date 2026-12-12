@@ -7,3 +7,5 @@ test-results
 worker/.wrangler
 .wrangler
 *.sqlite
+.env
+.env.*

@@ -41,6 +41,18 @@ Every push to a branch other than `main` builds a **preview**, with its own URL 
 
 All previews, of every branch, share **one** preview database (`number-facts-preview`) and **one** preview OAuth namespace (`fast-fluency-trainer-oauth-preview`). They are separate from production, so you can try a change end to end, including sync, without touching the family's real progress, but they are not separate from each other: two branches see the same test families and connections. Nothing is created or destroyed per branch, so deleting a branch does not delete test data. A preview's sync data is test data. Join it with a family code created on the preview, not the real one. To clear it, use *Delete server copy* in the parent view of each test family, or the D1 console.
 
+To seed or reset a test family on a preview (or local `npm run serve`) without needing Wrangler:
+
+```sh
+npm run db:seed -- --preset steady
+# Re-seed in place (uses PREVIEW_URL / PREVIEW_FAMILY_KEY from .env.preview, or pass --url / --key):
+npm run db:seed -- --reset --preset struggling
+```
+
+- **Presets:** `fresh` (no reviews yet), `steady` (3 weeks of daily practice), `struggling` (higher miss rate on harder facts), and `due-backlog` (10-day break with a large due queue).
+- **Config via `.env.preview` (gitignored):** set `PREVIEW_URL` (target origin) and `PREVIEW_FAMILY_KEY` (reused by default unless `--key` or `--new-key` is passed). Without `--url` or `PREVIEW_URL`, the script errors rather than guessing a target (except with `--sql`).
+- **Other flags:** `--delete` (removes the family on the server), `--sql` (emits D1 SQL instead of calling `/api/sync`), `--dry-run` (prints summary only), `--now <ISO>` (anchors generated event timestamps).
+
 **A stable preview URL.** A preview's URL is derived from its branch name (`https://<branch>-fast-fluency-trainer.<account>.workers.dev`), so it lasts as long as that branch is kept and the branch keeps its data. For an MCP client that must stay connected to a test server (the connector is registered per URL), use the long-lived branch `mcp-staging` (URL `https://mcp-staging-fast-fluency-trainer.avonaly.workers.dev`, once its first preview build has finished). To test a feature branch, reset `mcp-staging` to it (`git push --force-with-lease origin <feature-branch>:mcp-staging`) or merge it in, and use that URL. Test data persists in the shared preview database and namespace, so the same test family and connection keep working across pushes. Treat the branch as scratch: never merge it to `main` as it is, and merge only the feature branches.
 
 ## Database migrations

@@ -13,7 +13,8 @@
     "deploy": "wrangler deploy",
     "build:ci": "npm run build",
     "db:migrate": "wrangler d1 migrations apply number-facts --remote",
-    "db:migrate:preview": "wrangler d1 migrations apply number-facts-preview --remote --config wrangler.preview-db.toml"
+    "db:migrate:preview": "wrangler d1 migrations apply number-facts-preview --remote --config wrangler.preview-db.toml",
+    "db:seed": "node scripts/seed-preview.mjs"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^1.4.2",
