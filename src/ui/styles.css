@@ -605,6 +605,80 @@ button {
   font-size: 12px;
   color: var(--muted);
 }
+.recent-panel {
+  margin-top: 8px;
+}
+.recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.recent-toggle {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 8px 10px;
+  margin: -10px -10px -10px 0;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.recent-toggle:active {
+  background: var(--key-press);
+}
+.recent-empty {
+  margin: 6px 0 0;
+}
+.recent-group {
+  margin-top: 8px;
+}
+.recent-group + .recent-group {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.recent-day {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.recent-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.recent-chip {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.recent-fact {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.recent-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.recent-meta .grade {
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1.35;
+}
 .field {
   display: flex;
   justify-content: space-between;

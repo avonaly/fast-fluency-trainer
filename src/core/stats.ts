@@ -1,7 +1,7 @@
-import { dayStart, daysAgoStart, nextDayStart } from './day';
-import type { StateMap } from './scheduler';
+import { dayKey, dayStart, daysAgoStart, nextDayStart } from './day';
+import { sortEvents, type StateMap } from './scheduler';
 import { isSuspended } from './unlock';
-import type { AnswerEvent, Card, ReviewEvent, Settings } from './types';
+import type { AnswerEvent, Card, Grade, ReviewEvent, Settings } from './types';
 
 export type LearnState = 'locked' | 'new' | 'learning' | 'learned' | 'mastered' | 'suspended';
 
@@ -85,4 +85,71 @@ export function counts(cards: Card[], states: StateMap, events: ReviewEvent[], s
     if (t >= week) c.reviewsThisWeek++;
   }
   return c;
+}
+
+export interface RecentCard {
+  card: Card;
+  /** Scheduling day ("YYYY-MM-DD", using settings.dayStartHour) of the card's most recent completion. */
+  day: string;
+  /** ISO timestamp of the card's most recent answer event (used for ordering). */
+  lastTs: string;
+  /** First-try (graded) FSRS rating on that scheduling day. */
+  rating: Grade;
+  /** Response time (ms) of that first-try answer. */
+  latencyMs: number;
+  /** Whether that first-try answer was correct. */
+  correct: boolean;
+  /** Total attempts on this card during that scheduling day (1 = no retries). */
+  attempts: number;
+}
+
+/**
+ * Most recently completed unique cards, newest attempt first.
+ * Each card summarizes its most recent scheduling day: first-try graded rating
+ * and latency, plus total attempts on that day. Pre-reset events are ignored.
+ */
+export function recentCards(
+  cards: Card[],
+  events: ReviewEvent[],
+  settings: Pick<Settings, 'dayStartHour'>,
+  limit?: number,
+): RecentCard[] {
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const acc = new Map<
+    string,
+    { day: string; lastTs: string; lastId: string; first: AnswerEvent; hasGraded: boolean; attempts: number }
+  >();
+  for (const e of sortEvents(events)) {
+    if (e.kind === 'reset') {
+      acc.delete(e.cardId);
+      continue;
+    }
+    if (!byId.has(e.cardId)) continue;
+    const day = dayKey(new Date(e.ts), settings.dayStartHour);
+    const cur = acc.get(e.cardId);
+    if (!cur || cur.day !== day) {
+      acc.set(e.cardId, { day, lastTs: e.ts, lastId: e.id, first: e, hasGraded: e.graded, attempts: 1 });
+    } else {
+      cur.lastTs = e.ts;
+      cur.lastId = e.id;
+      cur.attempts++;
+      if (!cur.hasGraded && e.graded) {
+        cur.first = e;
+        cur.hasGraded = true;
+      }
+    }
+  }
+  const list = [...acc.values()].sort((a, b) =>
+    b.lastTs < a.lastTs ? -1 : b.lastTs > a.lastTs ? 1 : b.lastId < a.lastId ? -1 : b.lastId > a.lastId ? 1 : 0,
+  );
+  const sliced = limit !== undefined ? list.slice(0, limit) : list;
+  return sliced.map((a) => ({
+    card: byId.get(a.first.cardId)!,
+    day: a.day,
+    lastTs: a.lastTs,
+    rating: a.first.rating,
+    latencyMs: a.first.latencyMs,
+    correct: a.first.correct,
+    attempts: a.attempts,
+  }));
 }

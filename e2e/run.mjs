@@ -273,6 +273,24 @@ try {
     assert.notEqual(await page.getByTestId('persist').innerText(), '…');
     assert.equal(await page.getByTestId('last-backup').innerText(), 'never');
   });
+
+  await step('parent view shows recently completed cards as deduplicated chips in newest-first order', async () => {
+    await page.getByTestId('recent-cards').waitFor();
+    const chipTexts = await page.getByTestId('recent-chip').allInnerTexts();
+    const expectedCount = Math.min((await firstRatings(page)).length, 12);
+    assert.equal(chipTexts.length, expectedCount);
+    assert.ok(chipTexts[0].startsWith(`${seen[seen.length - 1]} =`), chipTexts[0]);
+    const missedChips = chipTexts.filter((x) => x.startsWith(`${seen[0]} =`));
+    assert.equal(missedChips.length, 1, JSON.stringify(missedChips));
+    assert.match(missedChips[0], /Again/);
+    assert.match(missedChips[0], /[2-9]\d* tries/);
+    for (const chip of chipTexts) assert.match(chip, /\d+\.\d s/);
+    const overflow = await page.evaluate(() => {
+      const b = document.querySelector('[data-testid="parent-body"]');
+      return b.scrollWidth > b.clientWidth;
+    });
+    assert.equal(overflow, false);
+  });
   if (SHOTS) {
     await page.screenshot({ path: `${SHOTS}/parent.png`, fullPage: true });
   }
@@ -526,6 +544,7 @@ try {
       await openParent(dp);
       assert.equal(await bgOf(dp), 'rgb(21, 20, 26)');
       assert.equal(await dp.evaluate(() => getComputedStyle(document.querySelector('.panel')).backgroundColor), 'rgb(33, 31, 40)');
+      assert.match(await dp.getByTestId('recent-cards').innerText(), /No cards completed yet\./);
       if (SHOTS) await dp.screenshot({ path: `${SHOTS}/dark-parent.png`, fullPage: true });
     });
     await dctx.close();

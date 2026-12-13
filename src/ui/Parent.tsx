@@ -3,11 +3,24 @@ import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 import type { Controller } from '../app/controller';
 import type { SyncClient } from '../app/sync';
 import { APP_VERSION, BUILD_BRANCH, BUILD_COMMIT, BUILD_TIME, ensurePersistence, isIOS, isStandalone, sw, type PersistInfo } from '../app/platform';
+import { dayKey, daysAgoStart } from '../core/day';
 import { familyOrder } from '../core/deck';
 import { dueCards } from '../core/plan';
-import { cardStats, counts, learnState, type CardStats, type LearnState } from '../core/stats';
+import { cardStats, counts, learnState, recentCards, type CardStats, type LearnState, type RecentCard } from '../core/stats';
 import { familyProgress } from '../core/unlock';
-import { DEFAULT_DECK_SETTINGS, defaultSettings, type Card, type DeckFile, type DeckSettings, type Settings } from '../core/types';
+import {
+  Again,
+  DEFAULT_DECK_SETTINGS,
+  defaultSettings,
+  Easy,
+  Good,
+  Hard,
+  type Card,
+  type DeckFile,
+  type DeckSettings,
+  type Grade,
+  type Settings,
+} from '../core/types';
 import { backupOverdue, useController } from './App';
 import { SyncPanel, useSync } from './SyncPanel';
 
@@ -30,6 +43,23 @@ const fmtDue = (iso: string, isDue: boolean, now: Date) => {
 };
 const fmtSec = (ms: number | null) => (ms === null ? '–' : `${(ms / 1000).toFixed(1)} s`);
 const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`);
+
+const INITIAL_RECENT = 12;
+const MAX_RECENT = 40;
+type GradeName = 'Easy' | 'Good' | 'Hard' | 'Again';
+const GRADE_NAME: Record<Grade, GradeName> = { [Again]: 'Again', [Hard]: 'Hard', [Good]: 'Good', [Easy]: 'Easy' };
+
+function fmtRecentDay(day: string, now: Date, dayStartHour: number): string {
+  if (day === dayKey(now, dayStartHour)) return 'Today';
+  if (day === dayKey(daysAgoStart(now, 1, dayStartHour), dayStartHour)) return 'Yesterday';
+  const [y, m, d] = day.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    ...(y === now.getFullYear() ? {} : { year: 'numeric' }),
+  });
+}
 
 /** Recommended values: the defaults a new install starts with. */
 const REC = defaultSettings();
@@ -65,6 +95,10 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
   }, []);
 
   const stats = useMemo(() => cardStats(c.events), [c.events.length]);
+  const recent = useMemo(
+    () => recentCards(c.cards, c.events, c.settings, MAX_RECENT),
+    [c.cards, c.events, c.events.length, c.settings.dayStartHour],
+  );
   const n = counts(c.cards, c.states, c.events, c.settings, now);
   const due = new Set(dueCards(c.cards, c.states, c.settings, now).map((x) => x.id));
   const overdue = backupOverdue(c, s, now);
@@ -131,6 +165,7 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
         <Stat n={n.learning} l="learning (< 7 days)" />
         <Stat n={n.review} l="learned (≥ 7 days)" />
       </div>
+      <RecentCardsPanel items={recent} now={now} dayStartHour={c.settings.dayStartHour} />
 
       <h2 id="sec-progress">Progress</h2>
       <div class="legend">
@@ -300,6 +335,64 @@ function Stat({ n, l }: { n: number; l: string }) {
     <div class="stat">
       <div class="n">{n}</div>
       <div class="l">{l}</div>
+    </div>
+  );
+}
+
+function RecentCardsPanel({ items, now, dayStartHour }: { items: RecentCard[]; now: Date; dayStartHour: number }) {
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? items : items.slice(0, INITIAL_RECENT);
+  const today = dayKey(now, dayStartHour);
+  const groups: { day: string; items: RecentCard[] }[] = [];
+  for (const item of shown) {
+    const prev = groups[groups.length - 1];
+    if (prev && prev.day === item.day) prev.items.push(item);
+    else groups.push({ day: item.day, items: [item] });
+  }
+  const showDayHeaders = groups.some((g) => g.day !== today);
+
+  return (
+    <div class="panel recent-panel" data-testid="recent-cards">
+      <div class="recent-head">
+        <b>Recently completed</b>
+        {items.length > INITIAL_RECENT && (
+          <button
+            type="button"
+            class="recent-toggle"
+            data-testid="recent-toggle"
+            onClick={() => setExpanded((x) => !x)}
+          >
+            {expanded ? 'Show fewer' : `Show more (${items.length - INITIAL_RECENT})`}
+          </button>
+        )}
+      </div>
+      {items.length === 0 ? (
+        <p class="muted small recent-empty">No cards completed yet.</p>
+      ) : (
+        groups.map((g) => (
+          <div class="recent-group" key={g.day} data-testid="recent-group">
+            {showDayHeaders && (
+              <div class="muted small recent-day" data-testid="recent-day">
+                {fmtRecentDay(g.day, now, dayStartHour)}
+              </div>
+            )}
+            <div class="recent-chips">
+              {g.items.map((item) => (
+                <div class="recent-chip" key={item.card.id} data-testid="recent-chip">
+                  <div class="recent-fact">
+                    {item.card.prompt} = {item.card.answer}
+                  </div>
+                  <div class="recent-meta">
+                    <GradeBadge grade={GRADE_NAME[item.rating]} />
+                    <span class="muted">{fmtSec(item.latencyMs)}</span>
+                    {item.attempts > 1 && <span class="muted">{item.attempts} tries</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))
+      )}
     </div>
   );
 }
@@ -569,7 +662,7 @@ function CardDetail({
   );
 }
 
-function GradeBadge({ grade }: { grade: 'Easy' | 'Good' | 'Hard' | 'Again' }) {
+function GradeBadge({ grade }: { grade: GradeName }) {
   return <span class={`grade g-${grade.toLowerCase()}`}>{grade}</span>;
 }
 
