@@ -8,6 +8,8 @@ import { HoldButton } from './HoldButton';
 import { PadPractice } from './PadPractice';
 import { Parent } from './Parent';
 import { Study } from './Study';
+import { Glim, StarDust, StarShape } from './Sky';
+import { ConstellationCloseUp, constellations, SkyPanorama } from './SkyHome';
 
 export const BACKUP_REMINDER_DAYS = 14;
 
@@ -38,6 +40,19 @@ export function backupOverdue(c: Controller, s: SyncClient, now = new Date()): b
 
 type View = 'home' | 'study' | 'done' | 'parent' | 'join' | 'pad';
 
+const THEME_COLOR = { sky: '#1d2142', paper: '#f7f5ef', paperDark: '#15141a' };
+
+/** Child screens are the night sky; grown-up screens are paper. */
+export function setTheme(theme: 'sky' | 'paper') {
+  const root = document.documentElement;
+  if (root.dataset.theme === theme) return;
+  root.dataset.theme = theme;
+  for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const dark = m.media.includes('dark');
+    m.content = theme === 'sky' ? THEME_COLOR.sky : dark ? THEME_COLOR.paperDark : THEME_COLOR.paper;
+  }
+}
+
 /** A family key passed in the URL (#join=…), if any. */
 function joinKeyFromUrl(): string | null {
   return location.hash.includes('join=') ? parseFamilyKey(location.hash) : null;
@@ -58,10 +73,13 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
   );
   const [lastCount, setLastCount] = useState(0);
   const [installDismissed, setInstallDismissed] = useState(false);
+  const [closeUp, setCloseUp] = useState<string | null>(null);
+  const showInstall = isIOS() && !isStandalone() && !installDismissed;
+  setTheme(view === 'parent' || view === 'join' || (showInstall && view !== 'pad') ? 'paper' : 'sky');
 
   if (view === 'parent') return <Parent c={c} s={s} onClose={() => setView('home')} onStartPadPractice={() => setView('pad')} />;
 
-  if (isIOS() && !isStandalone() && !installDismissed)
+  if (showInstall)
     return <InstallHint joinKey={urlKey} onContinue={() => setInstallDismissed(true)} />;
 
   if (view === 'join')
@@ -74,7 +92,7 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
         </header>
         <div class="body">
           <div class="body-in">
-            <p>Paste the link or code from the device that already has sync turned on (Grown-ups → Sync between devices → Add a device).</p>
+            <p>Paste the link or code from the device that already has sync turned on (Grown-ups → Devices → Sync between devices → Add a device).</p>
             <div class="panel">
               <JoinForm
                 s={s}
@@ -129,60 +147,97 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
   if (view === 'done')
     return (
       <div class="screen">
+        <StarDust seed="done" />
         <div class="topbar">
           <div style={{ flex: 1 }} />
           {gate}
         </div>
         <div class="center" data-testid="done">
-          <div class="emoji">⭐</div>
-          <h1 class="title">Well done!</h1>
-          <p class="sub">{lastCount === 1 ? 'You practised 1 fact.' : `You practised ${lastCount} facts.`}</p>
-          <p class="sub">That's all for now.</p>
-          <button type="button" class="big-btn" style={{ fontSize: '24px', marginTop: '20px' }} onClick={() => setView('home')}>
-            Finish
+          <svg width="120" height="110" viewBox="0 0 120 110" aria-hidden="true">
+            <circle cx="60" cy="56" r="46" fill="var(--sky-tile)" stroke="var(--sky-deep)" stroke-width="3" />
+            <StarShape x={60} y={56} r={40} sw={3} />
+            <StarShape x={18} y={22} r={9} />
+            <StarShape x={104} y={30} r={7} />
+          </svg>
+          <h1 class="title">{lastCount === 1 ? 'You lit 1 star' : `You lit ${lastCount} stars`}</h1>
+          <p class="sub">Your sky is a little brighter tonight.</p>
+          <button type="button" class="big-btn" style={{ marginTop: '12px' }} onClick={() => setView('home')}>
+            Back to my sky
           </button>
         </div>
       </div>
     );
 
+  const list = constellations(c);
+  const shown = closeUp ? list.find((k) => k.family === closeUp) : null;
+  if (shown)
+    return (
+      <div class="screen">
+        <StarDust seed={shown.family} />
+        <div class="topbar">
+          <div style={{ flex: 1 }} />
+          {gate}
+        </div>
+        <ConstellationCloseUp k={shown} onBack={() => setCloseUp(null)} />
+      </div>
+    );
+
   const plan = c.plan();
   const n = plan.queue.length;
+  const firstNight = c.events.length === 0;
+  const lastSeen = c.cards.find((x) => x.id === c.events[c.events.length - 1]?.cardId)?.family;
+  const tonight = plan.queue[0]?.family ?? lastSeen ?? list.find((k) => !k.far)?.family ?? null;
+  const start = () => {
+    c.startSession();
+    setView('study');
+  };
   return (
     <div class="screen">
+      <StarDust />
+      {n === 0 && <div class="dawn" aria-hidden="true" />}
       <div class="topbar">
         <div style={{ flex: 1 }} />
         {gate}
       </div>
-      <div class="center" data-testid="home">
-        {n > 0 ? (
-          <>
-            <div class="emoji">🌱</div>
-            <h1 class="title">Ready to practise?</h1>
-            <p class="sub">{n === 1 ? '1 card today' : `${n} cards today`}</p>
-            <button
-              type="button"
-              class="big-btn"
-              data-testid="start"
-              onClick={() => {
-                c.startSession();
-                setView('study');
-              }}
-            >
-              Start
-            </button>
-          </>
-        ) : (
-          <>
-            <div class="emoji">🌙</div>
-            <h1 class="title">All done for today</h1>
-            <p class="sub">See you tomorrow!</p>
-          </>
-        )}
-        {c.events.length === 0 && !s.status.enabled && (
-          <button type="button" class="link-btn" onClick={() => setView('join')} data-testid="home-join">
-            Already on another device? Join a family
-          </button>
-        )}
+      <div class="sky-home" data-testid="home">
+        <SkyPanorama list={list} tonight={tonight} onPick={setCloseUp} />
+        <div class="sky-foot">
+          <div class="sky-card">
+            {firstNight && n > 0 ? (
+              <>
+                <div class="glim-row">
+                  <Glim size={64} />
+                  <p>Hi, I'm Glim! Every fact you know becomes a star. Let's light your first ones.</p>
+                </div>
+                <button type="button" class="big-btn" data-testid="start" onClick={start}>
+                  {n === 1 ? 'Light 1 star' : `Light ${n} stars`}
+                </button>
+              </>
+            ) : n > 0 ? (
+              <>
+                <h1 class="title">{n === 1 ? '1 star to light tonight' : `${n} stars to light tonight`}</h1>
+                <button type="button" class="big-btn" data-testid="start" onClick={start}>
+                  Light them
+                </button>
+              </>
+            ) : (
+              <>
+                <div class="glim-row">
+                  <Glim size={56} />
+                  <div>
+                    <h1 class="title">Your stars are resting</h1>
+                    <p class="sub">All done for today. Come back tomorrow!</p>
+                  </div>
+                </div>
+              </>
+            )}
+            {firstNight && !s.status.enabled && (
+              <button type="button" class="link-btn" onClick={() => setView('join')} data-testid="home-join">
+                Already on another device? Join a family
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -221,7 +276,7 @@ function InstallHint({ joinKey, onContinue }: { joinKey: string | null; onContin
               Open <b>Facts</b> from the home screen, tap <b>Join a family</b> and paste the code.
             </li>
           </ol>
-          <p class="muted small">If the app is already installed, just open it and join there (Grown-ups → Sync between devices).</p>
+          <p class="muted small">If the app is already installed, just open it and join there (Grown-ups → Devices → Sync between devices).</p>
         </div>
       </div>
     );

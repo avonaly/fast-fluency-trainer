@@ -5,6 +5,7 @@ import type { Card } from '../core/types';
 import { Hint, hasHint } from './Hint';
 import { HoldButton } from './HoldButton';
 import { NumberPad } from './NumberPad';
+import { Clouds, StarDust, StarShape } from './Sky';
 
 const CORRECT_MS = 650;
 const MISS_MS = 3000;
@@ -118,6 +119,7 @@ export function Study({
   const { done, total } = session.progress;
   return (
     <div class="screen">
+      {paused ? <Clouds /> : <StarDust seed="study" n={30} />}
       <div class="topbar">
         {paused ? (
           <div class="pause-slot" aria-hidden="true" />
@@ -136,15 +138,10 @@ export function Study({
       </div>
       {paused ? (
         <div class="center" data-testid="paused">
-          <svg class="pause-art" width="72" height="72" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <path d="M23 19c0-3 2-4 2-7M32 18c0-3 2-4 2-7M41 19c0-3 2-4 2-7" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round" opacity="0.65" />
-            <path d="M16 26h28v13c0 8.284-6.268 15-14 15s-14-6.716-14-15V26Z" fill="var(--gentle-bg)" stroke="var(--gentle)" stroke-width="3" stroke-linejoin="round" />
-            <path d="M44 30h4.5a5.5 5.5 0 0 1 0 11H44" stroke="var(--gentle)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M12 56h36" stroke="var(--gentle)" stroke-width="3" stroke-linecap="round" />
-          </svg>
-          <h1 class="title">Paused</h1>
+          <h1 class="title">Clouds passing</h1>
+          <p class="sub">Your stars will wait for you.</p>
           <button type="button" class="big-btn" data-testid="resume" onClick={resume}>
-            Continue
+            I'm back
           </button>
         </div>
       ) : (
@@ -156,11 +153,17 @@ export function Study({
             <div class={`answer ${input ? '' : 'empty'} ${phase === 'correct' ? 'correct' : ''}`} data-testid="answer">
               {input}
               {phase === 'correct' && <span aria-label="correct">&nbsp;✓</span>}
+              {phase === 'correct' && (
+                <svg class="fly-star" viewBox="0 0 46 46" aria-hidden="true">
+                  <StarShape x={23} y={23} r={20} sw={3} />
+                </svg>
+              )}
             </div>
           </div>
           <NumberPad value={input} onChange={setInput} onEnter={submit} disabled={phase !== 'card'} />
           {phase === 'miss' && (
             <div class="miss" data-testid="miss" onClick={advance}>
+              <p class="miss-title">Let's trace this one</p>
               <div class="fact">
                 {card!.prompt} = <b>{card!.answer}</b>
               </div>

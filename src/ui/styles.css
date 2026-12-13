@@ -1,34 +1,73 @@
+/* Self-hosted fonts (latin subset only; no third-party requests). SIL OFL, see fonts/. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(./fonts/bricolage-grotesque-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url(./fonts/nunito-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Design tokens. Night sky: the child's screens are a loud, dark sky; the
+   grown-ups' screens are quiet paper in the same navy and gold. */
 :root {
-  --bg: #fbf6ee;
+  /* Night sky palette */
+  --navy: #1d2142;
+  --sky-deep: #0f1230;
+  --sky-tile: #2b3163;
+  --sky-tile-hi: #3a4178;
+  --gold: #ffc94a;
+  --gold-pale: #ffe7a8;
+  --cream: #fff6e5;
+  --sky-ink: #fff6e5;
+  --sky-muted: #c9cceb;
+  --sky-faint: #5a608f;
+  --sky-dust: #8c93c9;
+  --sky-wing: #c9ccebcc;
+
+  /* Grown-ups (paper) palette */
+  --bg: #f7f5ef;
   --card: #ffffff;
-  --ink: #2c2a33;
-  --muted: #7b7686;
-  --line: #e8e1d5;
-  --accent: #4a7fd4;
-  --accent-ink: #ffffff;
-  --good: #2f9a68;
-  --good-bg: #e3f4ea;
-  --gentle: #b9771f;
-  --gentle-bg: #fff3dc;
+  --ink: #1d2142;
+  --muted: #4e5378;
+  --line: #e6e3da;
+  --accent: #1d2142;
+  --accent-ink: #fff6e5;
+  --good: #2f7d5b;
+  --good-bg: #e3f1e9;
+  --gentle: #8a5a00;
+  --gentle-bg: #fff1cc;
   --key: #ffffff;
-  --key-press: #e9eefb;
-  --accent-shadow: #3763ad;
-  --warn-line: #f0d49c;
+  --key-press: #eceaf4;
+  --accent-shadow: #0f1230;
+  --warn-line: #f6d98a;
   --danger: #a3392b;
-  --placeholder: #cdc6b8;
-  --cell-locked: #f1ede6;
-  --cell-new: #dcd7ce;
-  --cell-learning: #f6c879;
-  --cell-learned: #9fd8b4;
-  --cell-mastered: #2f9a68;
+  --placeholder: #c9c6d6;
+  --cell-locked: #f1efea;
+  --cell-new: #e3e1ec;
+  --cell-learning: #f6d98a;
+  --cell-learned: #e0a526;
+  --cell-mastered: #1d2142;
   --cell-suspended-a: #eee;
   --cell-suspended-b: #ccc;
-  --hint-empty: #ebe5da;
-  --hint-frame: #cfc6b6;
-  --hint-cross: #9a9284;
-  --hint-cross-line: #b8b0a2;
-  --radius: 22px;
-  --font: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --hint-empty: #ebe8f0;
+  --hint-frame: #cfcbdb;
+  --hint-cross: #8c879a;
+  --hint-cross-line: #b8b0c8;
+  --shadow: 0 1px 0 #e6e3da, 0 8px 24px rgba(29, 33, 66, 0.06);
+  --radius: 20px;
+  --font: 'Nunito', ui-rounded, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --display: 'Bricolage Grotesque', 'Nunito', ui-rounded, system-ui, sans-serif;
   color-scheme: light;
 }
 
@@ -40,31 +79,56 @@
     --ink: #ece9f2;
     --muted: #9b96a8;
     --line: #34313e;
-    --accent: #6c9bf0;
-    --accent-ink: #0f1626;
+    --accent: #ffc94a;
+    --accent-ink: #0f1230;
     --good: #5cc796;
     --good-bg: #17332a;
     --gentle: #e3a449;
     --gentle-bg: #35291a;
     --key: #2a2833;
     --key-press: #3a3850;
-    --accent-shadow: #4a74c4;
+    --accent-shadow: #b98a33;
     --warn-line: #5a4623;
     --danger: #ef8a7a;
     --placeholder: #5a566a;
     --cell-locked: #302e3b;
     --cell-new: #4b4859;
-    --cell-learning: #b98a33;
-    --cell-learned: #3f8d62;
-    --cell-mastered: #5cc796;
     --cell-suspended-a: #302e3b;
     --cell-suspended-b: #3d3a48;
     --hint-empty: #34313e;
     --hint-frame: #4a4658;
     --hint-cross: #8c879a;
     --hint-cross-line: #6a6678;
+    --cell-learning: #b98a33;
+    --cell-learned: #e0a526;
+    --cell-mastered: #ffc94a;
+    --shadow: none;
     color-scheme: dark;
   }
+}
+
+/* The child's screens: always the night sky, in light and dark mode alike. */
+html[data-theme='sky'] {
+  --bg: var(--navy);
+  --card: var(--sky-tile);
+  --ink: var(--cream);
+  --muted: var(--sky-muted);
+  --line: var(--sky-tile-hi);
+  --accent: var(--gold);
+  --accent-ink: var(--sky-deep);
+  --accent-shadow: var(--sky-deep);
+  --good: var(--gold);
+  --good-bg: #4a4256;
+  --gentle: var(--gold);
+  --gentle-bg: var(--sky-tile);
+  --key: var(--sky-tile);
+  --key-press: var(--sky-tile-hi);
+  --placeholder: var(--sky-faint);
+  --hint-empty: var(--sky-tile-hi);
+  --hint-frame: var(--sky-faint);
+  --hint-cross: var(--sky-dust);
+  --hint-cross-line: var(--sky-faint);
+  color-scheme: dark;
 }
 
 * {
@@ -1024,7 +1088,7 @@ table.grid td.sel {
 }
 .bar > div {
   height: 100%;
-  background: var(--good);
+  background: var(--cell-learned);
 }
 
 /* ---- sync ---- */
@@ -1160,3 +1224,438 @@ table.grid td.sel {
   border-color: color-mix(in srgb, var(--good) 32%, transparent);
 }
 
+
+/* ======================================================================
+   Night sky: the child's screens
+   ====================================================================== */
+html[data-theme='sky'] body {
+  font-weight: 700;
+}
+html[data-theme='sky'] .title,
+html[data-theme='sky'] .prompt,
+html[data-theme='sky'] .answer,
+html[data-theme='sky'] .key,
+html[data-theme='sky'] .big-btn,
+html[data-theme='sky'] .miss .fact {
+  font-family: var(--display);
+  font-weight: 800;
+}
+html[data-theme='sky'] .screen {
+  position: relative;
+  isolation: isolate;
+}
+.dust {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  fill: var(--sky-dust);
+  opacity: 0.55;
+  pointer-events: none;
+}
+html[data-theme='sky'] .title {
+  font-size: 32px;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+html[data-theme='sky'] .sub {
+  font-size: 19px;
+  font-weight: 700;
+}
+html[data-theme='sky'] .big-btn {
+  border: 3px solid var(--sky-deep);
+  box-shadow: 0 6px 0 var(--sky-deep);
+  font-size: 26px;
+  padding: 18px 40px;
+}
+html[data-theme='sky'] .big-btn:active {
+  box-shadow: 0 2px 0 var(--sky-deep);
+}
+html[data-theme='sky'] .gear,
+html[data-theme='sky'] .pause-btn {
+  color: var(--sky-muted);
+}
+html[data-theme='sky'] .gear {
+  opacity: 0.45;
+}
+html[data-theme='sky'] .hold-hint {
+  background: var(--sky-tile);
+  border-color: var(--sky-deep);
+}
+
+/* Progress: a gold track of stars still to light. */
+html[data-theme='sky'] .progress {
+  height: 14px;
+  background: var(--sky-tile);
+  border: 2px solid var(--sky-deep);
+}
+html[data-theme='sky'] .progress > div {
+  background: var(--gold);
+}
+
+/* Answer box and number pad: chunky tiles with ink outlines and hard shadows. */
+html[data-theme='sky'] .prompt {
+  color: var(--cream);
+}
+html[data-theme='sky'] .answer {
+  position: relative;
+  background: var(--sky-tile);
+  border: 3px solid var(--sky-deep);
+  box-shadow: 0 5px 0 var(--sky-deep);
+  border-radius: 22px;
+}
+html[data-theme='sky'] .answer.correct {
+  background: var(--gold);
+  border-color: var(--sky-deep);
+  color: var(--sky-deep);
+}
+html[data-theme='sky'] .key {
+  border: 3px solid var(--sky-deep);
+  box-shadow: 0 4px 0 var(--sky-deep);
+  color: var(--cream);
+}
+html[data-theme='sky'] .key:active,
+html[data-theme='sky'] .key.pressed {
+  box-shadow: 0 1px 0 var(--sky-deep);
+}
+html[data-theme='sky'] .key.enter {
+  background: var(--gold);
+  color: var(--sky-deep);
+  box-shadow: 0 4px 0 var(--sky-deep);
+}
+html[data-theme='sky'] .key.back {
+  color: var(--sky-muted);
+}
+
+/* A correct answer sends a star up into the sky. */
+.fly-star {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  pointer-events: none;
+  animation: fly-up 650ms cubic-bezier(0.3, 0.6, 0.4, 1) forwards;
+}
+@keyframes fly-up {
+  0% {
+    transform: translateY(0) scale(0.6) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-34vh) scale(1.1) rotate(72deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fly-star {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* After a miss: trace the fact together. */
+html[data-theme='sky'] .miss {
+  background: var(--navy);
+}
+.miss-title {
+  font-size: 20px;
+  color: var(--sky-muted);
+  margin: 0;
+}
+html[data-theme='sky'] .miss .fact {
+  color: var(--cream);
+}
+html[data-theme='sky'] .soft-btn {
+  border: 3px solid var(--sky-deep);
+  background: var(--sky-tile);
+  box-shadow: 0 4px 0 var(--sky-deep);
+  color: var(--cream);
+  font-weight: 800;
+}
+html[data-theme='sky'] .soft-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--sky-deep);
+}
+html[data-theme='sky'] .hint {
+  color: var(--sky-muted);
+  font-weight: 700;
+}
+
+/* Pause: clouds drift over the sky. */
+.clouds {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  opacity: 0.9;
+  animation: drift 16s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to {
+    transform: translateX(-18px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clouds {
+    animation: none;
+  }
+}
+
+/* ---- the sky home ---- */
+.sky-home {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 calc(-16px - env(safe-area-inset-right)) 0 calc(-16px - env(safe-area-inset-left));
+}
+.sky-pan {
+  flex: 1;
+  min-height: 180px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.sky-pan::-webkit-scrollbar {
+  display: none;
+}
+.sky-pan svg {
+  display: block;
+  height: 100%;
+}
+.sky-pan .con {
+  cursor: pointer;
+}
+.sky-pan .con-label {
+  fill: var(--sky-muted);
+  font: 800 15px var(--display);
+  text-anchor: middle;
+}
+.sky-pan .con.tonight .con-label {
+  fill: var(--gold);
+}
+.sky-pan .con.far {
+  opacity: 0.45;
+}
+.sky-foot {
+  margin: 0 16px;
+}
+.sky-card {
+  background: var(--sky-tile);
+  border: 3px solid var(--sky-deep);
+  box-shadow: 0 6px 0 var(--sky-deep);
+  border-radius: 26px;
+  padding: 18px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+.sky-card .title {
+  font-size: 28px;
+}
+.sky-card .sub {
+  font-size: 17px;
+}
+.sky-card .big-btn {
+  min-width: 0;
+  width: 100%;
+  max-width: 320px;
+}
+.sky-card .link-btn {
+  color: var(--sky-muted);
+}
+.glim-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.glim-row p {
+  margin: 0;
+  font-size: 17px;
+  color: var(--cream);
+}
+.glim {
+  flex: none;
+  animation: hover 3.2s ease-in-out infinite;
+}
+@keyframes hover {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glim {
+    animation: none;
+  }
+}
+.dawn {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 45%;
+  z-index: -1;
+  background: linear-gradient(to top, #e9a07a55, #c98fb033 40%, transparent);
+  pointer-events: none;
+}
+.sky-big {
+  font-size: 15px;
+}
+
+/* ---- constellation close-up ---- */
+.closeup {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.closeup svg {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.closeup .fact-label {
+  fill: var(--sky-muted);
+  font: 800 13px var(--display);
+  text-anchor: middle;
+}
+.closeup .fact-label.lit {
+  fill: var(--cream);
+}
+.closeup-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  font-size: 14px;
+  color: var(--sky-muted);
+}
+.closeup-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ======================================================================
+   Grown-ups: quiet paper in the same navy and gold
+   ====================================================================== */
+.parent h1,
+.parent h2,
+.parent h3,
+.install .title,
+.stat .n {
+  font-family: var(--display);
+  letter-spacing: -0.01em;
+}
+.parent h1 {
+  font-weight: 800;
+}
+.parent h2 {
+  font-weight: 700;
+}
+.parent .panel,
+.parent .stat {
+  border-color: transparent;
+  box-shadow: var(--shadow);
+}
+.parent .panel {
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+@media (prefers-color-scheme: dark) {
+  .parent .panel,
+  .parent .stat {
+    border-color: var(--line);
+  }
+}
+.tabs {
+  max-width: 760px;
+  margin: 8px auto 0;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+.tabs button {
+  flex: 1 0 auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tabs button[aria-selected='true'] {
+  background: var(--cell-learning);
+  color: #1d2142;
+}
+.tabs button:active {
+  background: var(--key-press);
+}
+@media (min-width: 900px) and (hover: hover) {
+  .tabs {
+    max-width: 1180px;
+    justify-content: flex-start;
+  }
+  .tabs button {
+    flex: none;
+  }
+}
+.advanced {
+  margin: 18px 0 8px;
+}
+.advanced > summary {
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+  color: var(--muted);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.advanced > summary::before {
+  content: '▸';
+  transition: transform 150ms;
+}
+.advanced[open] > summary::before {
+  transform: rotate(90deg);
+}
+.summary-line {
+  font-size: 18px;
+  line-height: 1.45;
+  margin: 4px 0 0;
+}
+.con-list .fam {
+  border-bottom: 1px solid var(--line);
+}
+.con-list .fam:last-child {
+  border-bottom: none;
+}
+.panel > .families:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}

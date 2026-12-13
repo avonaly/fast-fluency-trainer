@@ -79,6 +79,16 @@ async function hold(page) {
   await page.getByTestId('parent').waitFor();
 }
 
+/** Opens a tab of the Grown-ups view. */
+const tab = (page, id) => page.getByTestId(`tab-${id}`).tap();
+
+/** Opens a tab and its Advanced fold. */
+async function advanced(page, id) {
+  await tab(page, id);
+  const d = page.getByTestId(`advanced-${id}`);
+  if (!(await d.evaluate((el) => el.open))) await d.locator('summary').tap();
+}
+
 async function answerAll(page, wrongFirst = false) {
   await page.getByTestId('start').tap();
   let n = 0;
@@ -94,7 +104,7 @@ async function answerAll(page, wrongFirst = false) {
     await page.waitForTimeout(800);
   }
   await page.getByTestId('done').waitFor();
-  await page.getByRole('button', { name: 'Finish' }).tap();
+  await page.getByRole('button', { name: 'Back to my sky' }).tap();
   return n;
 }
 
@@ -174,7 +184,7 @@ try {
 
   await step('home shows today’s cards', async () => {
     await page.getByTestId('home').waitFor();
-    assert.match(await page.getByTestId('home').innerText(), /3 cards today/);
+    assert.match(await page.getByTestId('home').innerText(), /Light 3 stars/);
   });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/home.png` });
 
@@ -229,8 +239,17 @@ try {
   });
 
   await step('finish → home says all done', async () => {
-    await page.getByRole('button', { name: 'Finish' }).tap();
+    await page.getByRole('button', { name: 'Back to my sky' }).tap();
     assert.match(await page.getByTestId('home').innerText(), /All done for today/);
+  });
+
+  await step('tapping tonight’s constellation opens it up close', async () => {
+    await page.locator('[data-testid="sky-pan"] .con.tonight').tap();
+    await page.getByTestId('constellation').waitFor();
+    assert.match(await page.getByTestId('constellation').innerText(), /stars? shining/);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/constellation.png` });
+    await page.getByTestId('closeup-back').tap();
+    await page.getByTestId('home').waitFor();
   });
 
   await step('works offline and survives a reload', async () => {
@@ -262,10 +281,13 @@ try {
   });
 
   await step('parent view shows grids, counts, version and storage status', async () => {
-    await page.getByTestId('grid-mul').waitFor();
-    await page.getByTestId('grid-add').waitFor();
     const t = await page.getByTestId('parent').innerText();
     assert.match(t, /answers today/);
+    await page.getByTestId('constellations-mul').waitFor();
+    await tab(page, 'facts');
+    await page.getByTestId('grid-mul').waitFor();
+    await page.getByTestId('grid-add').waitFor();
+    await advanced(page, 'devices');
     const build = execFileSync('git', ['rev-list', '--count', 'HEAD']).toString().trim();
     const commit = execFileSync('git', ['rev-parse', '--short=7', 'HEAD']).toString().trim();
     const shown = await page.getByTestId('version').innerText();
@@ -275,6 +297,7 @@ try {
   });
 
   await step('parent view shows recently completed cards as deduplicated chips in newest-first order', async () => {
+    await tab(page, 'going');
     await page.getByTestId('recent-cards').waitFor();
     const chipTexts = await page.getByTestId('recent-chip').allInnerTexts();
     const expectedCount = Math.min((await firstRatings(page)).length, 12);
@@ -282,7 +305,7 @@ try {
     assert.ok(chipTexts[0].startsWith(`${seen[seen.length - 1]} =`), chipTexts[0]);
     const missedChips = chipTexts.filter((x) => x.startsWith(`${seen[0]} =`));
     assert.equal(missedChips.length, 1, JSON.stringify(missedChips));
-    assert.match(missedChips[0], /Again/);
+    assert.match(missedChips[0], /Missed/);
     assert.match(missedChips[0], /[2-9]\d* tries/);
     for (const chip of chipTexts) assert.match(chip, /\d+\.\d s/);
     const overflow = await page.evaluate(() => {
@@ -296,6 +319,7 @@ try {
   }
 
   await step('tapping a grid cell opens card details directly beneath that grid', async () => {
+    await tab(page, 'facts');
     await page.locator('[data-testid="grid-add"] td.cell').first().tap();
     const detailLoc = page.getByTestId('card-detail');
     await detailLoc.waitFor();
@@ -312,6 +336,7 @@ try {
   });
 
   await step('backup export downloads a valid file and records the date', async () => {
+    await tab(page, 'devices');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export').tap()]);
     const json = JSON.parse(readFileSync(await dl.path(), 'utf8'));
     assert.equal(json.app, 'fast-fluency-trainer');
@@ -322,11 +347,12 @@ try {
 
   await step('speed settings: refused out of order, marked when changed, one tap back to recommended', async () => {
     const commit = (loc, v) => loc.fill(v).then(() => loc.evaluate((el) => el.blur()));
+    await advanced(page, 'plan');
     assert.equal(await page.getByTestId('rec-legend').count(), 0, 'a new install starts on the recommended values');
     const slow = page.locator('[data-testid="mul-slow"] input');
     await commit(slow, '5'); // above "Hard" (4 s)
     await page.getByTestId('toast').waitFor();
-    assert.match(await page.getByTestId('toast').innerText(), /Good.*faster than.*Hard/);
+    assert.match(await page.getByTestId('toast').innerText(), /Steady.*faster than.*Slow/);
     assert.equal(await slow.inputValue(), '2.5', 'the refused value is put back');
     const fast = page.locator('[data-testid="mul-fast"] input');
     await commit(fast, '1.5');
@@ -384,6 +410,7 @@ try {
     assert.equal(await page.evaluate(() => window.__app.events.length), beforeEvents);
 
     await hold(page);
+    await advanced(page, 'plan');
     await page.getByTestId('pad-calibration').waitFor();
     const recMs = await page.evaluate(() => window.__app.padCalibration?.recommendedPerExtraDigitMs);
     assert.ok(typeof recMs === 'number' && recMs !== 500, `unexpected calibrated ms: ${recMs}`);
@@ -442,6 +469,7 @@ try {
       assertNewBudget(await firstRatings(cp), 3);
       assert.equal(await cp.evaluate(() => window.__app.events.length), n);
       await hold(cp);
+      await tab(cp, 'devices');
       await cp.getByTestId('sync-enable').tap();
       await cp.getByTestId('family-code').waitFor();
       await cp.waitForFunction(() => /synced/.test(document.querySelector('[data-testid="sync-status"]')?.textContent ?? ''));
@@ -482,17 +510,20 @@ try {
       await pp.getByTestId('role-parent').check();
       await pp.getByTestId('join-submit').tap();
       await pp.getByTestId('parent').waitFor();
+      await tab(pp, 'facts');
       assert.equal(await pp.locator(LEARNED_CELLS).count(), (await firstRatings(cp)).length);
       await pp.reload();
       await pp.getByTestId('parent').waitFor(); // remembered as a parent device
     });
 
     await step('a setting changed on the parent’s phone reaches the child', async () => {
+      await tab(pp, 'plan');
       const input = pp.getByLabel('New facts per day');
       await input.fill('4');
       await input.press('Enter');
       await input.blur();
       await pp.waitForFunction(() => window.__app.settings.newPerDay === 4);
+      await tab(pp, 'devices');
       await pp.getByTestId('sync-now').tap();
       await pp.waitForFunction(() => window.__sync.status.pending === 0 && !window.__sync.status.syncing);
       await cp.getByTestId('sync-now').tap();
@@ -513,6 +544,7 @@ try {
       await cp.waitForFunction(() => window.__sync.status.pending === 0);
       await pp.getByTestId('sync-now').tap();
       await pp.waitForFunction((n) => window.__app.events.length === n, childEvents);
+      await tab(pp, 'facts');
       assert.equal(await pp.locator(LEARNED_CELLS).count(), (await firstRatings(cp)).length);
     });
     if (SHOTS) await pp.screenshot({ path: `${SHOTS}/parent-device.png` });
@@ -557,6 +589,7 @@ try {
 
       await pp.reload();
       await pp.getByTestId('parent').waitFor();
+      await tab(pp, 'devices');
       await pp.getByText(/1 connection: Claude \(read and change/).waitFor();
       pp.once('dialog', (d) => d.accept());
       await pp.getByTestId('assistant-revoke').tap();
@@ -592,6 +625,7 @@ try {
   // ---- Dark mode, sticky header and desktop layout --------------------
   console.log('Dark mode, header and desktop layout');
   {
+    const SKY = 'rgb(29, 33, 66)';
     const bgOf = (pg) => pg.evaluate(() => getComputedStyle(document.body).backgroundColor);
     const openParent = async (pg) => {
       await pg.goto(URL);
@@ -603,9 +637,9 @@ try {
     const dctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, colorScheme: 'dark' });
     const dp = await dctx.newPage();
     await dp.goto(URL);
-    await step('dark system setting gives a dark study screen and parent view', async () => {
+    await step('dark system setting: the night sky for the child, a dark parent view', async () => {
       await dp.getByTestId('home').waitFor();
-      assert.equal(await bgOf(dp), 'rgb(21, 20, 26)');
+      assert.equal(await bgOf(dp), SKY);
       if (SHOTS) await dp.screenshot({ path: `${SHOTS}/dark-home.png` });
       await dp.getByTestId('start').tap();
       await dp.getByTestId('prompt').waitFor();
@@ -620,10 +654,15 @@ try {
 
     const lctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, colorScheme: 'light' });
     const lp = await lctx.newPage();
-    await step('light system setting keeps the light palette', async () => {
+    await step('light system setting: the night sky for the child, paper for grown-ups', async () => {
       await lp.goto(URL);
       await lp.getByTestId('home').waitFor();
-      assert.equal(await bgOf(lp), 'rgb(251, 246, 238)');
+      assert.equal(await bgOf(lp), SKY);
+      await openParent(lp);
+      assert.equal(await bgOf(lp), 'rgb(247, 245, 239)');
+      await lp.getByTestId('close-parent').tap();
+      await lp.getByTestId('home').waitFor();
+      assert.equal(await bgOf(lp), SKY);
     });
 
     await step('the gear icon is a whole, symmetric shape inside its box', async () => {
@@ -638,6 +677,7 @@ try {
 
     await step('parent header is a fixed bar; only the body scrolls, so nothing passes under the status bar', async () => {
       await openParent(lp);
+      await tab(lp, 'facts'); // the long tab
       const r = await lp.evaluate(async () => {
         const body = document.querySelector('[data-testid="parent-body"]');
         body.scrollTop = 400;

@@ -80,6 +80,29 @@ const GENERAL: { key: string; label: string; unit?: string; min: number; max: nu
   },
 ];
 
+type Tab = 'going' | 'facts' | 'plan' | 'devices';
+const TABS: [Tab, string][] = [
+  ['going', 'How it’s going'],
+  ['facts', 'Every fact'],
+  ['plan', 'Plan'],
+  ['devices', 'Devices'],
+];
+
+const STATE_LABEL: Record<LearnState, string> = {
+  locked: 'not unlocked yet',
+  new: 'not started',
+  learning: 'practising',
+  learned: 'knows it (7+ days)',
+  mastered: 'knows it well (30+ days)',
+  suspended: 'skipped for now',
+};
+
+function summaryLine(n: ReturnType<typeof counts>): string {
+  if (n.reviewsThisWeek === 0) return 'No practice yet this week. A few minutes a day is plenty.';
+  const today = n.reviewsToday === 0 ? 'No practice yet today' : n.reviewsToday === 1 ? '1 answer today' : `${n.reviewsToday} answers today`;
+  return `${today}, ${n.reviewsThisWeek} this week. ${n.review === 1 ? '1 fact is' : `${n.review} facts are`} known for a week or more.`;
+}
+
 const SPEED_KEYS = ['fastMs', 'slowMs', 'lapseMs'] as const;
 const speedsDiffer = (ds: DeckSettings | undefined) => !!ds && SPEED_KEYS.some((k) => ds[k] !== DEFAULT_DECK_SETTINGS[k]);
 
@@ -121,7 +144,31 @@ export function Parent({
     setMsg(m);
     window.setTimeout(() => setMsg(null), 4000);
   };
-  const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const [tab, setTab] = useState<Tab>('going');
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const go = (t: Tab) => {
+    setTab(t);
+    bodyRef.current?.scrollTo({ top: 0 });
+  };
+  const rec = (GENERAL.some((f) => f.get(c.settings) !== f.get(REC)) || extraDiffers || c.decks.some((d) => speedsDiffer(c.settings.decks[d.deckId]))) && (
+    <p class="muted small rec-legend" data-testid="rec-legend">
+      <i class="rec-dot" /> marks a setting that differs from the recommended value.
+    </p>
+  );
+  const numField = (f: (typeof GENERAL)[number]) => (
+    <NumField
+      key={f.key}
+      label={f.label}
+      value={f.get(c.settings)}
+      rec={f.get(REC)}
+      unit={f.unit}
+      min={f.min}
+      max={f.max}
+      testId={`set-${f.key}`}
+      onUse={() => void c.updateSettings(f.patch(f.get(REC)))}
+      onSet={(v) => c.updateSettings(f.patch(v))}
+    />
+  );
 
   return (
     <div class="parent" data-testid="parent">
@@ -132,16 +179,12 @@ export function Parent({
             {s.role === 'parent' ? 'Practise on this device' : 'Back to practice'}
           </button>
         </div>
-        <nav class="jump-nav" aria-label="Sections">
-          <button type="button" onClick={() => jumpTo('sec-progress')}>
-            Progress
-          </button>
-          <button type="button" onClick={() => jumpTo('sec-settings')}>
-            Settings
-          </button>
-          <button type="button" onClick={() => jumpTo('sec-sync')}>
-            Sync &amp; backup
-          </button>
+        <nav class="tabs" role="tablist" aria-label="Sections">
+          {TABS.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} data-testid={`tab-${id}`} onClick={() => go(id)}>
+              {label}
+            </button>
+          ))}
         </nav>
       </header>
       {msg && (
@@ -149,86 +192,99 @@ export function Parent({
           {msg}
         </div>
       )}
-      <div class="body" data-testid="parent-body">
-      <div class="body-in">
-      {sw.updateAvailable && (
-        <div class="panel warn">
-          A new version of the app is available.{' '}
-          <button type="button" class="btn primary" onClick={() => void sw.apply()}>
-            Update now
-          </button>
-        </div>
-      )}
-      {overdue && (
-        <div class="panel warn" data-testid="backup-reminder">
-          No backup for {c.settings.lastBackupAt ? 'over 14 days' : 'this device yet'}. iOS storage is best-effort: export a backup below and keep it in Files or iCloud Drive.
-        </div>
-      )}
-      {isIOS() && !isStandalone() && (
-        <div class="panel warn">You are in a Safari tab. Progress here is separate from the home-screen app.</div>
-      )}
+      <div class="body" data-testid="parent-body" ref={bodyRef}>
+        <div class="body-in">
+          {sw.updateAvailable && (
+            <div class="panel warn">
+              A new version of the app is available.{' '}
+              <button type="button" class="btn primary" onClick={() => void sw.apply()}>
+                Update now
+              </button>
+            </div>
+          )}
+          {overdue && (
+            <div class="panel warn" data-testid="backup-reminder">
+              No backup for {c.settings.lastBackupAt ? 'over 14 days' : 'this device yet'}. iOS storage is best-effort: export a backup under Devices and keep it in
+              Files or iCloud Drive.
+            </div>
+          )}
+          {isIOS() && !isStandalone() && <div class="panel warn">You are in a Safari tab. Progress here is separate from the home-screen app.</div>}
 
-      <div class="dash">
-        <div class="col">
-      <h2>Today</h2>
-      <div class="stats">
-        <Stat n={n.dueToday} l="due today" />
-        <Stat n={n.reviewsToday} l="answers today" />
-        <Stat n={n.reviewsThisWeek} l="7-day answers" />
-        <Stat n={n.new} l="new (not seen)" />
-        <Stat n={n.learning} l="learning (< 7 days)" />
-        <Stat n={n.review} l="learned (≥ 7 days)" />
-      </div>
-      <RecentCardsPanel items={recent} now={now} dayStartHour={c.settings.dayStartHour} />
+          {tab === 'going' && (
+            <div class="dash">
+              <div class="col">
+                <h2>Today</h2>
+                <p class="summary-line">{summaryLine(n)}</p>
+                <div class="stats">
+                  <Stat n={n.dueToday} l="due today" />
+                  <Stat n={n.reviewsToday} l="answers today" />
+                  <Stat n={n.reviewsThisWeek} l="answers this week" />
+                  <Stat n={n.new} l="not started" />
+                  <Stat n={n.learning} l="practising" />
+                  <Stat n={n.review} l="knows it (7+ days)" />
+                </div>
+                <RecentCardsPanel items={recent} now={now} dayStartHour={c.settings.dayStartHour} />
+              </div>
+              <div class="col">
+                <h2>Constellations</h2>
+                <p class="muted small">
+                  Each times table or group of sums is a constellation in your child's sky. A star lights up once a fact is remembered for a week.
+                </p>
+                {c.decks.map((d) => (
+                  <ConstellationList key={d.deckId} c={c} deck={d} />
+                ))}
+              </div>
+            </div>
+          )}
 
-      <h2 id="sec-progress">Progress</h2>
-      <div class="legend">
-        {(['locked', 'new', 'learning', 'learned', 'mastered', 'suspended'] as LearnState[]).map((s) => (
-          <span key={s}>
-            <i class={`s-${s}`} />
-            {s === 'learning' ? 'learning (<7 d)' : s === 'learned' ? 'learned (≥7 d)' : s === 'mastered' ? 'mastered (≥30 d)' : s}
-          </span>
-        ))}
-        <span>
-          <i class="s-new s-due" />
-          due today
-        </span>
-      </div>
-      {c.decks.map((d) => (
-        <DeckProgress key={d.deckId} c={c} deck={d} stats={stats} due={due} now={now} />
-      ))}
+          {tab === 'facts' && (
+            <>
+              <h2>Every fact</h2>
+              <div class="legend">
+                {(['locked', 'new', 'learning', 'learned', 'mastered', 'suspended'] as LearnState[]).map((st) => (
+                  <span key={st}>
+                    <i class={`s-${st}`} />
+                    {STATE_LABEL[st]}
+                  </span>
+                ))}
+                <span>
+                  <i class="s-new s-due" />
+                  due today
+                </span>
+              </div>
+              {c.decks.map((d) => (
+                <DeckProgress key={d.deckId} c={c} deck={d} stats={stats} due={due} now={now} />
+              ))}
+            </>
+          )}
 
-        </div>
-        <div class="col">
-      <h2 id="sec-settings">Settings</h2>
-      {(GENERAL.some((f) => f.get(c.settings) !== f.get(REC)) || extraDiffers || c.decks.some((d) => speedsDiffer(c.settings.decks[d.deckId]))) && (
-        <p class="muted small rec-legend" data-testid="rec-legend">
-          <i class="rec-dot" /> marks a setting that differs from the recommended value.
-        </p>
-      )}
-      <div class="panel">
-        {GENERAL.map((f) => (
-          <NumField
-            key={f.key}
-            label={f.label}
-            value={f.get(c.settings)}
-            rec={f.get(REC)}
-            unit={f.unit}
-            min={f.min}
-            max={f.max}
-            testId={`set-${f.key}`}
-            onUse={() => void c.updateSettings(f.patch(f.get(REC)))}
-            onSet={(v) => c.updateSettings(f.patch(v))}
-          />
-        ))}
-      </div>
-      <NumberPadPanel c={c} sharedExtraMs={sharedExtraMs} now={now} flash={flash} onStart={onStartPadPractice} />
-      {c.decks.map((d, i) => (
-        <DeckSettingsPanel key={d.deckId} c={c} deck={d} first={i === 0} decksShareExtra={decksShareExtra} flash={flash} />
-      ))}
+          {tab === 'plan' && (
+            <>
+              <h2>Daily practice</h2>
+              {rec}
+              <div class="panel">{GENERAL.filter((f) => f.key !== 'requestRetention').map(numField)}</div>
+              <h2>What to practise</h2>
+              <p class="muted small">
+                New steps unlock one at a time, once the current ones are known. You can skip a step for now, or unlock the next one early.
+              </p>
+              {c.decks.map((d) => (
+                <FamiliesPanel key={d.deckId} c={c} deck={d} />
+              ))}
+              <details class="advanced" data-testid="advanced-plan">
+                <summary>Advanced: memory target and answer speeds</summary>
+                <div class="panel">{GENERAL.filter((f) => f.key === 'requestRetention').map(numField)}</div>
+                <NumberPadPanel c={c} sharedExtraMs={sharedExtraMs} now={now} flash={flash} onStart={onStartPadPractice} />
+                {c.decks.map((d, i) => (
+                  <DeckSettingsPanel key={d.deckId} c={c} deck={d} first={i === 0} decksShareExtra={decksShareExtra} flash={flash} />
+                ))}
+              </details>
+            </>
+          )}
 
-      <h2 id="sec-sync">Sync between devices</h2>
-      <SyncPanel s={s} flash={flash} />
+          {tab === 'devices' && (
+            <>
+              <h2>Sync between devices</h2>
+              <SyncPanel s={s} flash={flash} />
 
       <h2>Backup and decks</h2>
       <div class="panel">
@@ -260,6 +316,8 @@ export function Parent({
         </p>
       </div>
 
+      <details class="advanced" data-testid="advanced-devices">
+      <summary>Advanced: this device and reset</summary>
       <h2>This device</h2>
       <div class="panel">
         <div class="field">
@@ -315,9 +373,10 @@ export function Parent({
           Reset all progress
         </button>
       </div>
+      </details>
+            </>
+          )}
         </div>
-      </div>
-      </div>
       </div>
     </div>
   );
@@ -527,9 +586,6 @@ function DeckProgress({
       />
     );
   };
-  const fams = familyOrder(cards);
-  const next = fams.find((f) => !c.settings.unlockedFamilies.includes(f));
-  const unlockedCount = fams.filter((f) => c.settings.unlockedFamilies.includes(f)).length;
   return (
     <div class="panel">
       <h3 style={{ marginTop: 0 }}>{deck.name}</h3>
@@ -593,9 +649,21 @@ function DeckProgress({
         </div>
       )}
 
-      <details class="families">
+    </div>
+  );
+}
+
+/** Steps (fact families) of one deck: skip for now, bring back, unlock the next one. */
+function FamiliesPanel({ c, deck }: { c: Controller; deck: DeckFile }) {
+  const cards = c.cards.filter((x) => x.deckId === deck.deckId);
+  const fams = familyOrder(cards);
+  const next = fams.find((f) => !c.settings.unlockedFamilies.includes(f));
+  const unlockedCount = fams.filter((f) => c.settings.unlockedFamilies.includes(f)).length;
+  return (
+    <div class="panel">
+      <details class="families" open>
         <summary>
-          <span>Families</span>
+          <span>{deck.name}</span>
           <span class="muted small">
             {unlockedCount} of {fams.length} unlocked
           </span>
@@ -609,15 +677,15 @@ function DeckProgress({
               <div class="fam" key={f}>
                 <div class="fam-info">
                   <span>{deck.familyNames?.[f] ?? f}</span>
-                  {(susp || !unlocked) && <span class="muted small">{susp ? 'suspended' : 'locked'}</span>}
+                  {(susp || !unlocked) && <span class="muted small">{susp ? 'skipped for now' : 'not unlocked yet'}</span>}
                 </div>
                 {unlocked && (
-                  <span class="bar" title={`${Math.round(p * 100)}% learned`}>
+                  <span class="bar" title={`${Math.round(p * 100)}% known`}>
                     <div style={{ width: `${p * 100}%` }} />
                   </span>
                 )}
                 <button type="button" class="btn small" onClick={() => void c.toggleSuspendFamily(f)}>
-                  {susp ? 'Resume' : 'Suspend'}
+                  {susp ? 'Bring back' : 'Skip for now'}
                 </button>
               </div>
             );
@@ -625,12 +693,43 @@ function DeckProgress({
           {next && (
             <div class="btns" style={{ marginTop: '10px' }}>
               <button type="button" class="btn" onClick={() => void c.unlockNext(deck.deckId)}>
-                Unlock next — {deck.familyNames?.[next] ?? next}
+                Unlock next: {deck.familyNames?.[next] ?? next}
               </button>
             </div>
           )}
         </div>
       </details>
+    </div>
+  );
+}
+
+/** One line per unlocked constellation: how many of its stars are lit. */
+function ConstellationList({ c, deck }: { c: Controller; deck: DeckFile }) {
+  const cards = c.cards.filter((x) => x.deckId === deck.deckId);
+  const fams = familyOrder(cards).filter((f) => c.settings.unlockedFamilies.includes(f));
+  if (!fams.length) return null;
+  return (
+    <div class="panel con-list" data-testid={`constellations-${deck.deckId}`}>
+      <h3 style={{ marginTop: 0 }}>{deck.name}</h3>
+      {fams.map((f) => {
+        const fc = cards.filter((x) => x.family === f);
+        const lit = fc.filter((x) => {
+          const st = learnState(x, c.states, c.settings);
+          return st === 'learned' || st === 'mastered';
+        }).length;
+        const susp = c.settings.suspendedFamilies.includes(f);
+        return (
+          <div class="fam" key={f}>
+            <div class="fam-info">
+              <span>{deck.familyNames?.[f] ?? f}</span>
+              <span class="muted small">{susp ? 'skipped for now' : lit === fc.length ? 'all known' : `${lit} of ${fc.length} known`}</span>
+            </div>
+            <span class="bar" title={`${lit} of ${fc.length} known`}>
+              <div style={{ width: `${(lit / fc.length) * 100}%` }} />
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -677,8 +776,11 @@ function CardDetail({
   );
 }
 
+/** Plain words for the FSRS grades: how the answer went, not a score. */
+const GRADE_LABEL: Record<GradeName, string> = { Easy: 'Quick', Good: 'Steady', Hard: 'Slow', Again: 'Missed' };
+
 function GradeBadge({ grade }: { grade: GradeName }) {
-  return <span class={`grade g-${grade.toLowerCase()}`}>{grade}</span>;
+  return <span class={`grade g-${grade.toLowerCase()}`}>{GRADE_LABEL[grade]}</span>;
 }
 
 function NumberPadPanel({

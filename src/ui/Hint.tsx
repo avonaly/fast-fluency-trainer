@@ -1,4 +1,5 @@
-// Optional picture after a miss: a dot array for ×, ten-frames for + and −.
+// Optional picture after a miss: an array of stars for ×, ten-frames for + and −.
+import { starPoints } from './Sky';
 
 export type Parsed = { a: number; op: '×' | '+' | '−'; b: number };
 
@@ -17,8 +18,9 @@ export function hasHint(prompt: string): boolean {
   return p.a <= 20 && p.b <= p.a;
 }
 
-const BLUE = '#4a7fd4';
-const ORANGE = '#f0a23b';
+// Two colours that read on the night sky: gold stars and pale-blue stars.
+const BLUE = 'var(--sky-muted)';
+const ORANGE = 'var(--gold)';
 const EMPTY = 'var(--hint-empty)';
 
 function DotArray({ rows, cols }: { rows: number; cols: number }) {
@@ -29,7 +31,14 @@ function DotArray({ rows, cols }: { rows: number; cols: number }) {
   const dots = [];
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++)
-      dots.push(<circle key={`${r}-${c}`} cx={2 + c * cell + gap(c) + cell / 2} cy={2 + r * cell + gap(r) + cell / 2} r={cell * 0.36} fill={r % 2 ? ORANGE : BLUE} />);
+      dots.push(
+        <polygon
+          key={`${r}-${c}`}
+          points={starPoints(2 + c * cell + gap(c) + cell / 2, 2 + r * cell + gap(r) + cell / 2, cell * 0.46)}
+          fill={r % 2 ? BLUE : ORANGE}
+          stroke-linejoin="round"
+        />,
+      );
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width={Math.min(300, w * 1.2)} role="img" aria-label={`${rows} rows of ${cols}`}>
       {dots}

@@ -6,6 +6,11 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+### Changed
+- **Night sky design for the child's screens:** home is now a night sky to pan across, with one constellation per fact family and one star per fact; a star lights up once the fact is known for a week. Home opens on tonight's constellation, tapping a constellation shows it up close with every fact, and a first visit is greeted by Glim the firefly. Practice uses chunky navy-and-gold tiles and sends a star up on each correct answer; a miss says *Let's trace this one* and the dot picture is drawn as stars; pause shows passing clouds (*I'm back*); the finish screen says *You lit N stars*; when nothing is due the stars are resting. Calm as before: no timers, streaks, points or sounds.
+- **Grown-ups view redesigned:** quiet paper in the same navy and gold, split into four tabs (*How it's going*, *Every fact*, *Plan*, *Devices*), with rarely needed settings in *Advanced* folds, a plain-language summary line, a constellation progress list, and plain words throughout (*not started*, *practising*, *knows it*; *Skip for now*; answers rated *Quick*, *Steady*, *Slow* or *Missed*).
+- **Fonts:** Bricolage Grotesque and Nunito, self-hosted and available offline.
+
 ## Build 41 - 2026-12-13
 
 ### Added
