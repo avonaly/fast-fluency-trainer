@@ -6,6 +6,8 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 41 - 2026-12-13
+
 ### Added
 - **Number-pad practice & per-digit calibration:** added a **Number pad** panel under *Grown-ups → Settings* with an editable *Extra time per digit* field and a **Practise & calibrate number pad** launcher. It runs a calm 18-number copy-typing drill (6 single-, 6 two-, and 6 three-digit numbers covering keys 0–9, with no arithmetic or progress impact) that ends on a child-only *Well done!* screen and saves device-local median keystroke timings for grown-ups to review and apply across all decks.
 
