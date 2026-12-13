@@ -6,6 +6,8 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+## Build 39 - 2026-12-13
+
 ### Added
 - **Recently completed cards in Grown-ups:** the *Today* section now shows the most recently completed facts as compact wrapping chips (newest first, one per card, with first-try rating badge, response time, and retry count), grouped by scheduling day when earlier days are shown and expandable beyond 12 cards.
 
