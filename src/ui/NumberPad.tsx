@@ -6,17 +6,23 @@ interface Props {
   value: string;
   onChange: (v: string) => void;
   onEnter: () => void;
+  onKey?: (key: string, prevValue: string) => void;
   disabled?: boolean;
 }
 
 /** On-screen number pad: 1–9, backspace, 0, enter. Physical keys also work. */
-export function NumberPad({ value, onChange, onEnter, disabled }: Props) {
+export function NumberPad({ value, onChange, onEnter, onKey, disabled }: Props) {
   const press = (k: string) => {
     if (disabled) return;
-    if (k === 'back') onChange(value.slice(0, -1));
-    else if (k === 'enter') {
+    if (k === 'back') {
+      if (value) onKey?.('back', value);
+      onChange(value.slice(0, -1));
+    } else if (k === 'enter') {
       if (value) onEnter();
-    } else if (value.length < MAX_DIGITS) onChange(value === '0' ? k : value + k);
+    } else if (value.length < MAX_DIGITS) {
+      onKey?.(k, value);
+      onChange(value === '0' ? k : value + k);
+    }
   };
 
   useEffect(() => {
