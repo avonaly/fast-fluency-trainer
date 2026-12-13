@@ -5,6 +5,7 @@ import type { SyncClient } from '../app/sync';
 import { formatFamilyKey, parseFamilyKey } from '../core/sync';
 import { JoinForm, useSync } from './SyncPanel';
 import { HoldButton } from './HoldButton';
+import { PadPractice } from './PadPractice';
 import { Parent } from './Parent';
 import { Study } from './Study';
 
@@ -35,7 +36,7 @@ export function backupOverdue(c: Controller, s: SyncClient, now = new Date()): b
   return now.getTime() - last > BACKUP_REMINDER_DAYS * 86_400_000;
 }
 
-type View = 'home' | 'study' | 'done' | 'parent' | 'join';
+type View = 'home' | 'study' | 'done' | 'parent' | 'join' | 'pad';
 
 /** A family key passed in the URL (#join=…), if any. */
 function joinKeyFromUrl(): string | null {
@@ -58,7 +59,7 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
   const [lastCount, setLastCount] = useState(0);
   const [installDismissed, setInstallDismissed] = useState(false);
 
-  if (view === 'parent') return <Parent c={c} s={s} onClose={() => setView('home')} />;
+  if (view === 'parent') return <Parent c={c} s={s} onClose={() => setView('home')} onStartPadPractice={() => setView('pad')} />;
 
   if (isIOS() && !isStandalone() && !installDismissed)
     return <InstallHint joinKey={urlKey} onContinue={() => setInstallDismissed(true)} />;
@@ -91,6 +92,15 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
           </div>
         </div>
       </div>
+    );
+
+  if (view === 'pad')
+    return (
+      <PadPractice
+        onComplete={(cal) => void c.savePadCalibration(cal)}
+        onDone={() => setView('home')}
+        onParent={() => setView('parent')}
+      />
     );
 
   if (view === 'study' && c.session)

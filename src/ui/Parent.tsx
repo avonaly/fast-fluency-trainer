@@ -80,10 +80,20 @@ const GENERAL: { key: string; label: string; unit?: string; min: number; max: nu
   },
 ];
 
-const SPEED_KEYS = ['fastMs', 'slowMs', 'lapseMs', 'perExtraDigitMs'] as const;
+const SPEED_KEYS = ['fastMs', 'slowMs', 'lapseMs'] as const;
 const speedsDiffer = (ds: DeckSettings | undefined) => !!ds && SPEED_KEYS.some((k) => ds[k] !== DEFAULT_DECK_SETTINGS[k]);
 
-export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClose: () => void }) {
+export function Parent({
+  c,
+  s,
+  onClose,
+  onStartPadPractice,
+}: {
+  c: Controller;
+  s: SyncClient;
+  onClose: () => void;
+  onStartPadPractice: () => void;
+}) {
   useController(c);
   useSync(s);
   const [persist, setPersist] = useState<PersistInfo | null>(null);
@@ -102,6 +112,10 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
   const n = counts(c.cards, c.states, c.events, c.settings, now);
   const due = new Set(dueCards(c.cards, c.states, c.settings, now).map((x) => x.id));
   const overdue = backupOverdue(c, s, now);
+  const deckExtraValues = c.decks.map((d) => c.settings.decks[d.deckId]?.perExtraDigitMs ?? DEFAULT_DECK_SETTINGS.perExtraDigitMs);
+  const decksShareExtra = deckExtraValues.length === 0 || deckExtraValues.every((v) => v === deckExtraValues[0]);
+  const sharedExtraMs = decksShareExtra ? (deckExtraValues[0] ?? DEFAULT_DECK_SETTINGS.perExtraDigitMs) : null;
+  const extraDiffers = deckExtraValues.some((v) => v !== DEFAULT_DECK_SETTINGS.perExtraDigitMs);
 
   const flash = (m: string) => {
     setMsg(m);
@@ -187,7 +201,7 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
         </div>
         <div class="col">
       <h2 id="sec-settings">Settings</h2>
-      {(GENERAL.some((f) => f.get(c.settings) !== f.get(REC)) || c.decks.some((d) => speedsDiffer(c.settings.decks[d.deckId]))) && (
+      {(GENERAL.some((f) => f.get(c.settings) !== f.get(REC)) || extraDiffers || c.decks.some((d) => speedsDiffer(c.settings.decks[d.deckId]))) && (
         <p class="muted small rec-legend" data-testid="rec-legend">
           <i class="rec-dot" /> marks a setting that differs from the recommended value.
         </p>
@@ -208,8 +222,9 @@ export function Parent({ c, s, onClose }: { c: Controller; s: SyncClient; onClos
           />
         ))}
       </div>
+      <NumberPadPanel c={c} sharedExtraMs={sharedExtraMs} now={now} flash={flash} onStart={onStartPadPractice} />
       {c.decks.map((d, i) => (
-        <DeckSettingsPanel key={d.deckId} c={c} deck={d} first={i === 0} flash={flash} />
+        <DeckSettingsPanel key={d.deckId} c={c} deck={d} first={i === 0} decksShareExtra={decksShareExtra} flash={flash} />
       ))}
 
       <h2 id="sec-sync">Sync between devices</h2>
@@ -666,7 +681,103 @@ function GradeBadge({ grade }: { grade: GradeName }) {
   return <span class={`grade g-${grade.toLowerCase()}`}>{grade}</span>;
 }
 
-function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: DeckFile; first: boolean; flash: (m: string) => void }) {
+function NumberPadPanel({
+  c,
+  sharedExtraMs,
+  now,
+  flash,
+  onStart,
+}: {
+  c: Controller;
+  sharedExtraMs: number | null;
+  now: Date;
+  flash: (m: string) => void;
+  onStart: () => void;
+}) {
+  const cal = c.padCalibration;
+  const recSec = cal?.recommendedPerExtraDigitMs != null ? Math.round(cal.recommendedPerExtraDigitMs) / 1000 : null;
+  return (
+    <div class="panel" data-testid="pad-panel">
+      <div class="field deck-head">
+        <b>Number pad</b>
+        {cal && <span class="muted small">{fmtShortDate(cal.completedAt, now)}</span>}
+      </div>
+      <NumField
+        label="Extra time per digit (s)"
+        value={sharedExtraMs === null ? null : Math.round(sharedExtraMs) / 1000}
+        rec={DEFAULT_DECK_SETTINGS.perExtraDigitMs / 1000}
+        unit=" s"
+        placeholder="varies"
+        min={0}
+        max={5}
+        step={0.05}
+        testId="set-perExtraDigitMs"
+        onUse={() => void c.setPerExtraDigitMs(DEFAULT_DECK_SETTINGS.perExtraDigitMs)}
+        onSet={(v) => c.setPerExtraDigitMs(Math.round(v * 1000))}
+      />
+      {cal && (
+        <div class="cal-box" data-testid="pad-calibration">
+          {recSec !== null ? (
+            <>
+              <div class="cal-head">
+                <span>
+                  Measured: <b>+{recSec} s</b> per extra digit
+                </span>
+                {sharedExtraMs === cal.recommendedPerExtraDigitMs ? (
+                  <span class="pill ok" data-testid="calibration-applied">
+                    Applied ✓
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    class="btn primary small"
+                    data-testid="apply-calibration"
+                    onClick={async () => {
+                      await c.setPerExtraDigitMs(cal.recommendedPerExtraDigitMs!);
+                      flash(`Extra time per digit set to ${recSec} s.`);
+                    }}
+                  >
+                    Apply {recSec} s
+                  </button>
+                )}
+              </div>
+              <div class="small muted">
+                1-digit: {fmtSec(cal.medianByDigitsMs[1])} · 2-digit: {fmtSec(cal.medianByDigitsMs[2])} · 3-digit: {fmtSec(cal.medianByDigitsMs[3])} ·{' '}
+                {cal.transitions} clean transitions
+              </div>
+            </>
+          ) : (
+            <div class="small muted">
+              Last run had too few clean multi-digit entries ({cal.transitions}) to measure extra time per digit. Try another run once typing feels steady.
+            </div>
+          )}
+        </div>
+      )}
+      <div class="btns" style={{ marginTop: '10px' }}>
+        <button type="button" class="btn" data-testid="start-pad-practice" onClick={onStart}>
+          Practise &amp; calibrate number pad
+        </button>
+      </div>
+      <p class="muted small speed-note">
+        Practise typing 1-, 2- and 3-digit numbers with no maths and measure how long extra digits take. Run on the device your child practises on. Does not affect progress.
+      </p>
+    </div>
+  );
+}
+
+function DeckSettingsPanel({
+  c,
+  deck,
+  first,
+  decksShareExtra,
+  flash,
+}: {
+  c: Controller;
+  deck: DeckFile;
+  first: boolean;
+  decksShareExtra: boolean;
+  flash: (m: string) => void;
+}) {
   const ds: DeckSettings = c.settings.decks[deck.deckId];
   if (!ds) return null;
   const set = (patch: Partial<DeckSettings>) =>
@@ -677,8 +788,8 @@ function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: Dec
   const sec = (ms: number | undefined) => (ms === undefined ? null : ms / 1000);
   const recSec = (k: 'fastMs' | 'slowMs' | 'lapseMs') => DEFAULT_DECK_SETTINGS[k]! / 1000;
   const useRecommended = () => {
-    const { fastMs, slowMs, lapseMs, perExtraDigitMs } = DEFAULT_DECK_SETTINGS;
-    void set({ fastMs, slowMs, lapseMs, perExtraDigitMs }).catch(() => {});
+    const { fastMs, slowMs, lapseMs } = DEFAULT_DECK_SETTINGS;
+    void set({ fastMs, slowMs, lapseMs }).catch(() => {});
   };
   return (
     <div class="panel">
@@ -747,7 +858,7 @@ function DeckSettingsPanel({ c, deck, first, flash }: { c: Controller; deck: Dec
         step={0.25}
         onSet={(v) => set({ lapseMs: Math.round(v * 1000) })}
       />
-      {ds.perExtraDigitMs !== DEFAULT_DECK_SETTINGS.perExtraDigitMs && (
+      {!decksShareExtra && ds.perExtraDigitMs !== DEFAULT_DECK_SETTINGS.perExtraDigitMs && (
         <div class="field changed">
           <div class="field-label">
             <span>Extra time per answer digit</span>

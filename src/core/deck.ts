@@ -59,7 +59,14 @@ export function familyOrder(cards: Card[]): string[] {
 export function settingsAfterImport(settings: Settings, deck: DeckFile): Settings {
   const s: Settings = structuredClone(settings);
   if (!s.deckOrder.includes(deck.deckId)) s.deckOrder.push(deck.deckId);
-  if (!s.decks[deck.deckId]) s.decks[deck.deckId] = { ...DEFAULT_DECK_SETTINGS };
+  if (!s.decks[deck.deckId]) {
+    const existing = Object.values(s.decks);
+    const perExtraDigitMs =
+      existing.length > 0 && existing.every((d) => d.perExtraDigitMs === existing[0].perExtraDigitMs)
+        ? existing[0].perExtraDigitMs
+        : DEFAULT_DECK_SETTINGS.perExtraDigitMs;
+    s.decks[deck.deckId] = { ...DEFAULT_DECK_SETTINGS, perExtraDigitMs };
+  }
   const fams = familyOrder(deckCards(deck));
   if (fams.length && !fams.some((f) => s.unlockedFamilies.includes(f))) s.unlockedFamilies.push(fams[0]);
   return s;

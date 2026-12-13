@@ -2,7 +2,8 @@ import { makeBackup, parseBackup, type Backup } from '../core/backup';
 import { dayStart } from '../core/day';
 import { deckCards, settingsAfterImport, validateDeck } from '../core/deck';
 import { builtInDecks } from '../core/defaultDecks';
-import { deckThresholdProblem } from '../core/edits';
+import { DECK_NUMBERS, deckThresholdProblem } from '../core/edits';
+import type { PadCalibration } from '../core/padPractice';
 import { newCandidates, newRoomToday, planSession, type Plan } from '../core/plan';
 import { applyEvent, makeAnswerEvent, makeScheduler, replay, type StateMap } from '../core/scheduler';
 import { StudySession, type Attempt, type SessionConfig, type SessionSnapshot } from '../core/session';
@@ -55,6 +56,8 @@ export class Controller {
   /** True when the current session was restored from storage and should open paused. */
   sessionPaused = false;
   lastPlan: Plan | null = null;
+  /** Latest device-local number-pad calibration measurement, if any. */
+  padCalibration: PadCalibration | null = null;
   /** Ids of local events not yet pushed to the sync server. */
   pending = new Set<string>();
   /** Record pending events (on while sync is turned on). */
@@ -91,6 +94,7 @@ export class Controller {
     this.settings = { ...defaultSettings(), ...stored };
     this.settingsClock = (await this.repo.getMeta<SettingsClock>('settingsClock')) ?? {};
     this.pending = new Set((await this.repo.getMeta<string[]>('pending')) ?? []);
+    this.padCalibration = (await this.repo.getMeta<PadCalibration>('padCalibration')) ?? null;
     this.decks = await this.repo.getDecks();
     // Seed or upgrade the built-in decks. Not stamped: a device joining a
     // family must take the family's settings, not its own defaults.
@@ -373,6 +377,30 @@ export class Controller {
       this.states = replay(this.events, this.settings);
     if (patch.deckOrder) this.rebuild();
     this.changed();
+  }
+
+  /** Store the latest device-local number-pad calibration without syncing or touching events. */
+  async savePadCalibration(cal: PadCalibration): Promise<void> {
+    this.padCalibration = cal;
+    await this.repo.putMeta('padCalibration', cal);
+    this.emit();
+  }
+
+  /** Apply a per-extra-digit allowance across every deck so it stamps and syncs. */
+  async setPerExtraDigitMs(ms: number): Promise<void> {
+    if (!Number.isFinite(ms)) throw new SettingsError('Extra time per digit must be a number.');
+    const clamped = Math.min(
+      DECK_NUMBERS.perExtraDigitMs.max,
+      Math.max(DECK_NUMBERS.perExtraDigitMs.min, Math.round(ms)),
+    );
+    const decks: Settings['decks'] = {};
+    for (const [id, ds] of Object.entries(this.settings.decks)) {
+      decks[id] = { ...ds, perExtraDigitMs: clamped };
+    }
+    for (const d of this.decks) {
+      if (!decks[d.deckId]) decks[d.deckId] = { ...DEFAULT_DECK_SETTINGS, perExtraDigitMs: clamped };
+    }
+    await this.updateSettings({ decks });
   }
 
   async toggleSuspendCard(cardId: string): Promise<void> {

@@ -339,6 +339,75 @@ try {
     assert.equal(await fast.inputValue(), '1.75');
   });
 
+  await step('number pad practice & calibration: 18 prompts, calm finish, parent applies & restores', async () => {
+    const beforeEvents = await page.evaluate(() => window.__app.events.length);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.getByTestId('pad-panel').waitFor();
+    await page.getByTestId('start-pad-practice').tap();
+    await page.getByTestId('prompt').waitFor();
+
+    const layout = await page.evaluate(() => ({
+      sw: document.documentElement.scrollWidth,
+      sh: document.documentElement.scrollHeight,
+      w: innerWidth,
+      h: innerHeight,
+      key: document.querySelector('.key').getBoundingClientRect().height,
+    }));
+    assert.ok(layout.sw <= layout.w && layout.sh <= layout.h, JSON.stringify(layout));
+    assert.ok(layout.key >= 56, `key height ${layout.key}`);
+
+    // Wrong entry shows calm retry without advancing to the next number.
+    const firstPrompt = (await page.getByTestId('prompt').innerText()).trim();
+    await type(page, firstPrompt === '0' ? '1' : '0');
+    await page.waitForFunction(() => document.querySelector('[data-testid="pad-cue"]')?.textContent === 'Try again');
+    assert.equal((await page.getByTestId('prompt').innerText()).trim(), firstPrompt);
+    await page.waitForFunction(() => document.querySelector('[data-testid="answer"]')?.textContent === '');
+
+    for (let i = 0; i < 18; i++) {
+      const promptLoc = page.getByTestId('prompt');
+      await promptLoc.waitFor();
+      await page.waitForFunction(() => document.querySelector('[data-testid="answer"]')?.textContent === '');
+      const target = (await promptLoc.innerText()).trim();
+      for (let k = 0; k < target.length; k++) {
+        if (k > 0) await page.waitForTimeout(60);
+        await page.locator(`.key[data-key="${target[k]}"]`).tap();
+      }
+      await page.locator('.key[data-key="enter"]').tap();
+      await page.waitForTimeout(700);
+    }
+
+    await page.getByTestId('pad-done').waitFor();
+    const doneText = await page.getByTestId('pad-done').innerText();
+    assert.match(doneText, /Well done!/);
+    assert.match(doneText, /18 numbers/);
+    assert.doesNotMatch(doneText, /per extra digit|Measured|Apply/i);
+    assert.equal(await page.evaluate(() => window.__app.events.length), beforeEvents);
+
+    await hold(page);
+    await page.getByTestId('pad-calibration').waitFor();
+    const recMs = await page.evaluate(() => window.__app.padCalibration?.recommendedPerExtraDigitMs);
+    assert.ok(typeof recMs === 'number' && recMs !== 500, `unexpected calibrated ms: ${recMs}`);
+    await page.getByTestId('apply-calibration').tap();
+    await page.getByTestId('calibration-applied').waitFor();
+    await page.getByTestId('rec-legend').waitFor();
+    const updated = await page.evaluate(() => ({
+      mul: window.__app.settings.decks.mul.perExtraDigitMs,
+      addsub: window.__app.settings.decks.addsub.perExtraDigitMs,
+    }));
+    assert.equal(updated.mul, recMs);
+    assert.equal(updated.addsub, recMs);
+
+    await page.locator('[data-testid="set-perExtraDigitMs-rec"] button').tap();
+    await page.getByTestId('set-perExtraDigitMs-rec').waitFor({ state: 'detached' });
+    assert.equal(await page.getByTestId('rec-legend').count(), 0);
+    const restored = await page.evaluate(() => ({
+      mul: window.__app.settings.decks.mul.perExtraDigitMs,
+      addsub: window.__app.settings.decks.addsub.perExtraDigitMs,
+    }));
+    assert.equal(restored.mul, 500);
+    assert.equal(restored.addsub, 500);
+  });
+
   await step('no layout overflow on a small iPhone (375 × 667)', async () => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.getByTestId('close-parent').tap();

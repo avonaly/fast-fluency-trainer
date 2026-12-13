@@ -1124,3 +1124,39 @@ table.grid td.sel {
   background: var(--bg);
   color: var(--ink);
 }
+
+/* ---- number pad practice & calibration ---- */
+.pad-cue {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0;
+}
+.answer.retry {
+  background: var(--gentle-bg);
+  border-color: var(--gentle);
+  color: var(--gentle);
+}
+.cal-box {
+  margin: 10px 0 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pill.ok {
+  color: var(--good);
+  background: var(--good-bg);
+  border-color: color-mix(in srgb, var(--good) 32%, transparent);
+}
+

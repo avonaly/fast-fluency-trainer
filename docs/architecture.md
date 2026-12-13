@@ -22,10 +22,10 @@ Each device works on its own IndexedDB copy and runs fully offline. Sync is an o
 
 | Path | What it holds |
 | --- | --- |
-| `src/core/` | Framework-free logic with an injectable clock. It covers the FSRS wrapper and log replay (`scheduler.ts`), rating from correctness and latency (`rating.ts`), session planning (`plan.ts`), the in-session queue (`session.ts`), unlocks, decks and the built-in decks, stats, the backup format, the 4 a.m. day maths, the sync merge rules (`sync.ts`), and for the MCP server the progress reports (`report.ts`) and remote edits (`edits.ts`). There is no DOM or storage code here. |
+| `src/core/` | Framework-free logic with an injectable clock. It covers the FSRS wrapper and log replay (`scheduler.ts`), rating from correctness and latency (`rating.ts`), session planning (`plan.ts`), the in-session queue (`session.ts`), number-pad practice and per-digit speed calibration (`padPractice.ts`), unlocks, decks and the built-in decks, stats, the backup format, the 4 a.m. day maths, the sync merge rules (`sync.ts`), and for the MCP server the progress reports (`report.ts`) and remote edits (`edits.ts`). There is no DOM or storage code here. |
 | `src/storage/` | `Repo` interface and its IndexedDB implementation (via `idb`). |
 | `src/app/` | `controller.ts` (glue between core and storage), `sync.ts` (sync client), `platform.ts` (iOS, persistence and service worker). |
-| `src/ui/` | Preact components: study screen, number pad, hints, parent view, sync panel. |
+| `src/ui/` | Preact components: study screen, number pad, number-pad practice (`PadPractice.tsx`), hints, parent view, sync panel. |
 | `worker/src/` | `app.ts` routes the whole Worker and holds the OAuth setup and consent page. `handler.ts` is the sync API, a plain `Request → Response` function over a D1-shaped database. `mcp.ts` is the MCP server and its tools, `familyStore.ts` reads and edits a family's data for them, the OAuth library keeps its records in Workers KV (`OAUTH_KV`). `index.ts` is the Worker entry. |
 | `worker/migrations/` | D1 schema migrations, applied in order. |
 | `worker/dev/` | Node stand-in for the Worker (`node:sqlite`), used by tests, `npm run serve` and the browser test, and a stand-in for the runtime-only `cloudflare:workers` module. |
@@ -41,7 +41,7 @@ Each device works on its own IndexedDB copy and runs fully offline. Sync is an o
 | ReviewEvent | `review` (an answer) or `reset`. **Append-only. This is the source of truth.** |
 | CardState | FSRS state per card. It is **derived**, rebuilt by replaying the log at every launch (about 0.2 s for a heavy year), and never stored. |
 | Settings | One object, with a per-field timestamp (`settingsClock`) for sync. |
-| Device-local meta | Device id, sync config (key, cursor), role (child or parent), the outbox of unsent events. None of this is synced. |
+| Device-local meta | Device id, sync config (key, cursor), role (child or parent), the outbox of unsent events, latest number-pad calibration (`padCalibration`). None of this is synced. |
 
 **Scheduling rules** (`src/core/`):
 - Only the **first answer to a card in a scheduling day** updates FSRS (`graded: true`). Same-day retries after a miss are logged for statistics only.
@@ -151,7 +151,7 @@ These depart from, or fill gaps in, the original spec. Each is backed by tests i
 
 1. **Parent gate is press-and-hold, not an arithmetic question.** A child practising arithmetic would soon answer the question.
 2. **Only the first answer of the day updates FSRS.** In-session retries after a miss or slow lapse would otherwise inflate stability. Speed is rated from the first review (defaults: 1.75 s Easy / 2.5 s Good / 4 s Hard / > 4 s Again with silent in-session re-queue, and 95% target retention). New defaults are never migrated into saved settings: a family keeps its values, `lapseMs` unset means no `Again` band, and the parent view marks every setting that differs from the defaults (the "recommended" values) with a one-tap way back. Pausing, backgrounding the app, or leaving a card unanswered for 30 s defers the interrupted card back into the queue so away-time never skews latency.
-3. **Speed thresholds get 0.5 s per extra answer digit**, on top of the per-deck thresholds, because typing "56" takes longer than typing "8".
+3. **Speed thresholds get 0.5 s per extra answer digit by default**, on top of the per-deck thresholds, because typing "56" takes longer than typing "8". Grown-ups can launch a calm 18-number copy-typing run from **Grown-ups → Settings → Number pad** (`PadPractice`) that measures median inter-digit keystroke intervals (rounded to 50 ms) without arithmetic or review-log side effects; the child always lands on a calm finish screen, and a grown-up reviews and applies the measured `perExtraDigitMs` across all decks from behind the gate. Latest calibration results are kept in device-local metadata (`padCalibration`) because typing speed depends on the physical device.
 4. **The two built-in decks run in parallel.** New facts come from the times tables first, and from addition and subtraction while the next times-table family waits for its unlock threshold.
 5. **A missed card is re-queued at most 3 times per session**, then waits until tomorrow, so a child can't get stuck on one fact.
 6. **The review backlog comes first, and `Easy` new facts are replaced in-session.** New facts are added only when due reviews leave room under the session cap. A brand-new fact answered `Easy` doesn't consume the `newPerDay` budget—unlocks are checked immediately and a replacement new fact is appended to the session, up to `4 × newPerDay` per day.
