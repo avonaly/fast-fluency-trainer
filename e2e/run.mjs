@@ -243,13 +243,25 @@ try {
     assert.match(await page.getByTestId('home').innerText(), /All done for today/);
   });
 
-  await step('tapping tonight’s constellation opens it up close', async () => {
-    await page.locator('[data-testid="sky-pan"] .con.tonight').tap();
-    await page.getByTestId('constellation').waitFor();
-    assert.match(await page.getByTestId('constellation').innerText(), /stars? shining/);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/constellation.png` });
-    await page.getByTestId('closeup-back').tap();
-    await page.getByTestId('home').waitFor();
+  await step('the star map fills the screen and can be panned and zoomed', async () => {
+    const map = page.getByTestId('sky-map');
+    const box = await map.boundingBox();
+    const vp = page.viewportSize();
+    assert.ok(box.width >= vp.width - 1 && box.height >= vp.height - 1, 'the sky covers the whole screen');
+    const cam = () => map.evaluate((el) => ({ ...el.__cam }));
+    const before = await cam();
+    await page.mouse.move(box.x + 100, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 180, box.y + 260, { steps: 5 });
+    await page.mouse.up();
+    const panned = await cam();
+    assert.ok(panned.x < before.x && panned.y < before.y, 'dragging moves the sky');
+    await page.getByTestId('zoom-in').tap();
+    await page.waitForTimeout(600);
+    assert.ok((await cam()).z > panned.z, 'zoom in');
+    await page.getByTestId('zoom-home').tap();
+    await page.waitForTimeout(1100);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/sky-map.png` });
   });
 
   await step('works offline and survives a reload', async () => {

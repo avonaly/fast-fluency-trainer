@@ -471,22 +471,149 @@ button {
   }
 }
 
-/* ---- install hint ---- */
+/* ---- install hint (first visit in Safari on iPhone/iPad) ---- */
 .install {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 12px;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.install-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 800 18px var(--display);
+  color: var(--cream);
+}
+.install-brand {
+  font-size: 16px;
+}
+.install-brand img {
+  border-radius: 11px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
+}
+.install .title {
+  font-size: 27px;
+  line-height: 1.12;
+  margin: 4px 0 0;
+}
+.install .lede {
+  margin: 0;
+  color: var(--sky-muted);
+}
+.install-steps {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.install-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 20px;
+  background: var(--sky-tile);
+  border: 2px solid var(--sky-tile-hi);
+}
+.install-steps .n {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--navy);
+  font: 800 17px/32px var(--display);
+  text-align: center;
+}
+.install-steps li > div {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 16px;
-  font-size: 18px;
-  line-height: 1.45;
 }
-.install ol {
-  padding-left: 1.3em;
+.install-steps b {
+  color: var(--cream);
+  font-size: 17px;
+}
+.install-steps small {
+  color: var(--sky-muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.install-steps .pic {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: #f2f2f7;
+  color: #1c1c1e;
+  display: grid;
+  place-items: center;
+}
+.install-steps .pic.app {
+  background: none;
+  height: auto;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--cream);
+}
+.install-steps .pic.app img {
+  border-radius: 8px;
+}
+.install-code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.install-code .code {
+  flex: 1;
   margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--sky-tile);
+  border: 2px dashed var(--sky-tile-hi);
+  color: var(--cream);
 }
-.install li {
-  margin: 6px 0;
+.install .link-btn {
+  color: var(--sky-muted);
+  font-size: 15px;
+}
+.share-pointer {
+  flex: none;
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--gold);
+  font: 800 14px var(--display);
+  pointer-events: none;
+  animation: bob 1.6s ease-in-out infinite;
+}
+@keyframes bob {
+  50% {
+    transform: translateY(5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-pointer {
+    animation: none;
+  }
+}
+/* iPad (and landscape): Share is at the top, so no arrow. */
+@media (min-width: 700px), (orientation: landscape) {
+  .share-pointer {
+    display: none;
+  }
 }
 .link-btn {
   border: none;
@@ -1415,36 +1542,91 @@ html[data-theme='sky'] .hint {
   gap: 12px;
   margin: 0 calc(-16px - env(safe-area-inset-right)) 0 calc(-16px - env(safe-area-inset-left));
 }
-.sky-pan {
-  flex: 1;
-  min-height: 180px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  touch-action: pan-x;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch;
+.star-map {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
 }
-.sky-pan::-webkit-scrollbar {
-  display: none;
-}
-.sky-pan svg {
+.star-map canvas {
   display: block;
+  width: 100%;
   height: 100%;
+  touch-action: none;
+  cursor: grab;
 }
-.sky-pan .con {
-  cursor: pointer;
+.map-screen .sky-home {
+  justify-content: flex-end;
+  pointer-events: none;
 }
-.sky-pan .con-label {
-  fill: var(--sky-muted);
-  font: 800 15px var(--display);
-  text-anchor: middle;
+.map-screen .sky-foot,
+.map-screen .topbar {
+  pointer-events: auto;
 }
-.sky-pan .con.tonight .con-label {
-  fill: var(--gold);
+.map-zoom {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 12px);
+  top: calc(env(safe-area-inset-top) + 72px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.sky-pan .con.far {
-  opacity: 0.45;
+.map-zoom button {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  border: 2px solid rgba(201, 204, 235, 0.25);
+  background: rgba(16, 19, 48, 0.72);
+  color: var(--cream);
+  font: 800 24px/1 var(--display);
+  display: grid;
+  place-items: center;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.map-zoom button:active {
+  background: rgba(40, 46, 96, 0.9);
+}
+.map-banner {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 58px);
+  transform: translateX(-50%);
+  width: min(86vw, 360px);
+  padding: 16px 20px 18px;
+  border-radius: 24px;
+  background: rgba(16, 19, 48, 0.95);
+  border: 2px solid rgba(255, 201, 74, 0.55);
+  box-shadow: 0 0 40px rgba(255, 201, 74, 0.25);
+  text-align: center;
+  pointer-events: none;
+  animation: banner-in 0.5s ease-out both;
+  z-index: 2;
+}
+.map-banner .kicker {
+  color: var(--gold);
+  font: 800 14px var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.map-banner .big {
+  color: var(--cream);
+  font: 800 34px/1.15 var(--display);
+  margin: 4px 0 2px;
+}
+.map-banner .small {
+  color: var(--sky-muted);
+  font-size: 16px;
+}
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-banner {
+    animation: none;
+  }
 }
 .sky-foot {
   margin: 0 16px;
@@ -1510,43 +1692,6 @@ html[data-theme='sky'] .hint {
 }
 .sky-big {
   font-size: 15px;
-}
-
-/* ---- constellation close-up ---- */
-.closeup {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  text-align: center;
-}
-.closeup svg {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-}
-.closeup .fact-label {
-  fill: var(--sky-muted);
-  font: 800 13px var(--display);
-  text-anchor: middle;
-}
-.closeup .fact-label.lit {
-  fill: var(--cream);
-}
-.closeup-key {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 16px;
-  font-size: 14px;
-  color: var(--sky-muted);
-}
-.closeup-key span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 /* ======================================================================
@@ -1658,4 +1803,15 @@ html[data-theme='sky'] .hint {
   margin-top: 0;
   padding-top: 0;
   border-top: none;
+}
+@media (max-height: 700px) {
+  .install .title {
+    font-size: 23px;
+  }
+  .install .lede {
+    font-size: 15px;
+  }
+  .install-steps small {
+    font-size: 13px;
+  }
 }

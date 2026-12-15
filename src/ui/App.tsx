@@ -9,7 +9,7 @@ import { PadPractice } from './PadPractice';
 import { Parent } from './Parent';
 import { Study } from './Study';
 import { Glim, StarDust, StarShape } from './Sky';
-import { ConstellationCloseUp, constellations, SkyPanorama } from './SkyHome';
+import { SkyMapHome } from './SkyHome';
 
 export const BACKUP_REMINDER_DAYS = 14;
 
@@ -73,9 +73,8 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
   );
   const [lastCount, setLastCount] = useState(0);
   const [installDismissed, setInstallDismissed] = useState(false);
-  const [closeUp, setCloseUp] = useState<string | null>(null);
   const showInstall = isIOS() && !isStandalone() && !installDismissed;
-  setTheme(view === 'parent' || view === 'join' || (showInstall && view !== 'pad') ? 'paper' : 'sky');
+  setTheme(view === 'parent' || (view === 'join' && !showInstall) ? 'paper' : 'sky');
 
   if (view === 'parent') return <Parent c={c} s={s} onClose={() => setView('home')} onStartPadPractice={() => setView('pad')} />;
 
@@ -168,39 +167,24 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
       </div>
     );
 
-  const list = constellations(c);
-  const shown = closeUp ? list.find((k) => k.family === closeUp) : null;
-  if (shown)
-    return (
-      <div class="screen">
-        <StarDust seed={shown.family} />
-        <div class="topbar">
-          <div style={{ flex: 1 }} />
-          {gate}
-        </div>
-        <ConstellationCloseUp k={shown} onBack={() => setCloseUp(null)} />
-      </div>
-    );
-
   const plan = c.plan();
   const n = plan.queue.length;
   const firstNight = c.events.length === 0;
   const lastSeen = c.cards.find((x) => x.id === c.events[c.events.length - 1]?.cardId)?.family;
-  const tonight = plan.queue[0]?.family ?? lastSeen ?? list.find((k) => !k.far)?.family ?? null;
+  const tonight = plan.queue[0]?.family ?? lastSeen ?? c.settings.unlockedFamilies[0] ?? null;
   const start = () => {
     c.startSession();
     setView('study');
   };
   return (
-    <div class="screen">
-      <StarDust />
+    <div class="screen map-screen">
+      <SkyMapHome c={c} tonight={tonight} />
       {n === 0 && <div class="dawn" aria-hidden="true" />}
       <div class="topbar">
         <div style={{ flex: 1 }} />
         {gate}
       </div>
       <div class="sky-home" data-testid="home">
-        <SkyPanorama list={list} tonight={tonight} onPick={setCloseUp} />
         <div class="sky-foot">
           <div class="sky-card">
             {firstNight && n > 0 ? (
@@ -243,67 +227,111 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
   );
 }
 
+const ICON = `${import.meta.env.BASE_URL}apple-touch-icon.png`;
+
+function ShareIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+      <path d="M9 10H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-2" fill="none" stroke="#2f7cf6" stroke-width="2" stroke-linecap="round" />
+      <path d="M13 16V3M9 7l4-4 4 4" fill="none" stroke="#2f7cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  );
+}
+function AddIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+      <rect x="3" y="3" width="20" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2" />
+      <path d="M13 8v10M8 13h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </svg>
+  );
+}
+
+function InstallSteps({ last }: { last: string }) {
+  return (
+    <ol class="install-steps">
+      <li>
+        <span class="n">1</span>
+        <div>
+          <b>Tap Share</b>
+          <small>At the bottom of Safari</small>
+        </div>
+        <span class="pic">
+          <ShareIcon />
+        </span>
+      </li>
+      <li>
+        <span class="n">2</span>
+        <div>
+          <b>Add to Home Screen</b>
+          <small>Scroll down a little to find it, then tap Add</small>
+        </div>
+        <span class="pic">
+          <AddIcon />
+        </span>
+      </li>
+      <li>
+        <span class="n">3</span>
+        <div>
+          <b>Open Facts</b>
+          <small>{last}</small>
+        </div>
+        <span class="pic app">
+          <img src={ICON} alt="" width="34" height="34" />
+          <span>Facts</span>
+        </span>
+      </li>
+    </ol>
+  );
+}
+
 function InstallHint({ joinKey, onContinue }: { joinKey: string | null; onContinue: () => void }) {
   const [copied, setCopied] = useState(false);
-  if (joinKey)
-    return (
-      <div class="screen">
-        <div class="install" data-testid="install-hint">
-          <h1 class="title" style={{ fontSize: '26px', textAlign: 'center' }}>
-            Join a family on this device
-          </h1>
-          <p>Safari and the home-screen app keep separate data, so join from inside the app:</p>
-          <ol>
-            <li>
-              Copy the family code:
+  const code = joinKey ? formatFamilyKey(joinKey) : '';
+  return (
+    <div class="screen">
+      <StarDust seed="install" />
+      <div class="install" data-testid="install-hint">
+        <div class="install-brand">
+          <img src={ICON} alt="" width="36" height="36" />
+          <span>Fast Fluency</span>
+        </div>
+        {joinKey ? (
+          <>
+            <h1 class="title">Join your family on this phone</h1>
+            <p class="lede">Copy your family code, then add the app and join from inside it.</p>
+            <div class="install-code">
               <div class="code" data-testid="install-code">
-                {formatFamilyKey(joinKey)}
+                {code}
               </div>
               <button
                 type="button"
                 class="btn"
                 onClick={async () => {
-                  await navigator.clipboard?.writeText(formatFamilyKey(joinKey)).then(() => setCopied(true), () => undefined);
+                  await navigator.clipboard?.writeText(code).then(() => setCopied(true), () => undefined);
                 }}
               >
                 {copied ? 'Copied ✓' : 'Copy code'}
               </button>
-            </li>
-            <li>
-              Tap <b>Share</b> <span aria-hidden="true">(□↑)</span>, then <b>Add to Home Screen</b>.
-            </li>
-            <li>
-              Open <b>Facts</b> from the home screen, tap <b>Join a family</b> and paste the code.
-            </li>
-          </ol>
-          <p class="muted small">If the app is already installed, just open it and join there (Grown-ups → Devices → Sync between devices).</p>
-        </div>
+            </div>
+            <InstallSteps last="Then tap Join a family and paste the code" />
+            <p class="muted small">Already installed? Just open it and join there (Grown-ups, then Devices, then Sync between devices).</p>
+          </>
+        ) : (
+          <>
+            <h1 class="title">Keep your stars on this phone</h1>
+            <p class="lede">Add it to your Home Screen so progress stays on this phone. It works with no internet, too.</p>
+            <InstallSteps last="It’s on your Home Screen now" />
+            <button type="button" class="link-btn" onClick={onContinue}>
+              Not now: practise in Safari (progress here won't carry over)
+            </button>
+          </>
+        )}
       </div>
-    );
-  return (
-    <div class="screen">
-      <div class="install" data-testid="install-hint">
-        <div class="emoji" style={{ textAlign: 'center' }}>
-          📲
-        </div>
-        <h1 class="title" style={{ fontSize: '26px', textAlign: 'center' }}>
-          Add to Home Screen first
-        </h1>
-        <p>This app keeps its progress on this device. Install it before practising, because Safari and the home-screen app keep separate data, and Safari may clear data for sites not used for a week.</p>
-        <ol>
-          <li>
-            Tap the <b>Share</b> button <span aria-hidden="true">(□↑)</span> in Safari.
-          </li>
-          <li>
-            Choose <b>Add to Home Screen</b>, then <b>Add</b>.
-          </li>
-          <li>
-            Open <b>Facts</b> from the home screen.
-          </li>
-        </ol>
-        <button type="button" class="link-btn" onClick={onContinue}>
-          Use in Safari anyway (progress here won't carry over)
-        </button>
+      <div class="share-pointer" aria-hidden="true">
+        <span>Share is down here</span>
+        <svg width="22" height="26" viewBox="0 0 22 26">
+          <path d="M11 2v20M3 15l8 8 8-8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
       </div>
     </div>
   );
