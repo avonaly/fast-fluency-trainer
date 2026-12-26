@@ -6,6 +6,16 @@ Releases are identified by **build number**: the number of commits on `main` (`g
 
 ## [Unreleased]
 
+### Changed
+- **Child screens:** one set of hand-drawn pictures (sprout, star, moon, teacup) replaces the emoji and follows the light and dark themes. The digits no longer jump sideways when the tick appears. After a miss, the fact stays where the question was, also when the picture opens, and *Show me* / *OK* are large buttons where the number pad was. Tablets get a bigger prompt and keys. Motion is slight, and off when the device asks for reduced motion.
+- **Grown-ups:** *Progress* opens with how many facts are learned, as a bar by state whose legend is also the key to the grids. The jump links stay on one line, include *Today* and mark the section in view. Card details name the card's state. Units are inside the number boxes, on/off settings are switches, and spacing and small print are more even and easier to read.
+- **Readability:** muted text, buttons and rating badges in the light theme now meet the 4.5:1 contrast guideline, *learning* and *learned* cells are easier to tell apart in both themes, and keyboard focus is clearly visible.
+- **Install and join steps** are numbered cards with the real Share symbol.
+
+### Fixed
+- A half-typed number in *Settings* is no longer wiped when the view refreshes (a background sync, or a message going away).
+- A message shown soon after another one is no longer cut short.
+
 ## Build 41 - 2026-12-13
 
 ### Added

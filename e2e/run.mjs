@@ -295,6 +295,44 @@ try {
     await page.screenshot({ path: `${SHOTS}/parent.png`, fullPage: true });
   }
 
+  await step('progress summary counts every fact once', async () => {
+    const r = await page.evaluate(() => ({
+      total: window.__app.cards.length,
+      counts: [...document.querySelectorAll('[data-testid="progress-summary"] .legend li')]
+        .filter((li) => !li.textContent.includes('due today'))
+        .map((li) => Number(li.querySelector('b').textContent)),
+      segments: document.querySelectorAll('[data-testid="progress-summary"] .stack > i').length,
+    }));
+    assert.equal(r.counts.reduce((a, b) => a + b, 0), r.total, JSON.stringify(r));
+    assert.equal(r.segments, r.counts.length, JSON.stringify(r));
+  });
+
+  await step('jump links scroll to a section and mark where you are', async () => {
+    const nav = page.locator('.jump-nav');
+    const current = () => nav.locator('[aria-current="true"]').innerText();
+    assert.equal(await current(), 'Today');
+    for (const name of ['Settings', 'Sync & backup', 'Today']) {
+      await nav.getByRole('button', { name }).tap();
+      await page.waitForFunction((n) => document.querySelector('.jump-nav [aria-current="true"]')?.textContent === n, name);
+    }
+    const rows = await nav.locator('button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
+    assert.ok(rows.every((h) => h === rows[0] && h <= 44), `labels stay on one line: ${rows}`);
+    await page.waitForFunction(() => document.querySelector('[data-testid="parent-body"]').scrollTop < 60);
+  });
+
+  await step('units sit beside the numbers in settings, not on top of them', async () => {
+    const r = await page.locator('.num:has(.unit)').evaluateAll((els) =>
+      els.map((el) => {
+        const input = el.querySelector('input');
+        const pad = parseFloat(getComputedStyle(input).paddingRight);
+        const range = document.createRange();
+        range.selectNodeContents(el.querySelector('.unit'));
+        return input.getBoundingClientRect().right - pad - range.getBoundingClientRect().left;
+      }),
+    );
+    assert.ok(r.length > 0 && r.every((overlap) => overlap <= 0), JSON.stringify(r));
+  });
+
   await step('tapping a grid cell opens card details directly beneath that grid', async () => {
     await page.locator('[data-testid="grid-add"] td.cell').first().tap();
     const detailLoc = page.getByTestId('card-detail');
@@ -325,9 +363,22 @@ try {
     assert.equal(await page.getByTestId('rec-legend').count(), 0, 'a new install starts on the recommended values');
     const slow = page.locator('[data-testid="mul-slow"] input');
     await commit(slow, '5'); // above "Hard" (4 s)
-    await page.getByTestId('toast').waitFor();
+    // The backup's toast may still be up: wait for this one. It must then get its full 4 s.
+    await page.getByTestId('toast').filter({ hasText: /Good.*faster than.*Hard/ }).waitFor();
+    await page.waitForTimeout(3000);
     assert.match(await page.getByTestId('toast').innerText(), /Good.*faster than.*Hard/);
     assert.equal(await slow.inputValue(), '2.5', 'the refused value is put back');
+    // A re-render while typing (a sync, a scroll, a toast expiring) must not put the old value back.
+    await slow.fill('3');
+    await page.evaluate(() => {
+      window.__sync.listeners?.forEach?.((fn) => fn());
+      document.querySelector('[data-testid="parent-body"]').scrollTop += 200;
+    });
+    await page.getByTestId('toast').waitFor({ state: 'detached' });
+    assert.equal(await slow.inputValue(), '3', 'the half-typed value survives');
+    await slow.evaluate((el) => el.blur());
+    await page.waitForFunction(() => window.__app.settings.decks.mul.slowMs === 3000);
+    await commit(slow, '2.5');
     const fast = page.locator('[data-testid="mul-fast"] input');
     await commit(fast, '1.5');
     await page.getByTestId('mul-fast-rec').waitFor();
@@ -741,6 +792,41 @@ try {
       assert.ok(r.key >= 56, `key height ${r.key}`);
     });
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/study-small.png` });
+
+    await step('the typed digits stay put when the tick appears', async () => {
+      const textLeft = () =>
+        p.evaluate(() => {
+          const range = document.createRange();
+          range.selectNode(document.querySelector('[data-testid="answer"]').firstChild);
+          return range.getBoundingClientRect().left;
+        });
+      for (const d of String(solve(await p.getByTestId('prompt').innerText()))) await p.locator(`.key[data-key="${d}"]`).tap();
+      const before = await textLeft();
+      await p.locator('.key[data-key="enter"]').tap();
+      await p.locator('.answer.correct .tick').waitFor();
+      assert.equal(await textLeft(), before);
+      await p.waitForFunction(() => document.querySelector('[data-testid="answer"]')?.textContent === '');
+    });
+
+    await step('after a miss, the fact stays put when the picture opens, and everything fits', async () => {
+      await type(p, solve(await p.getByTestId('prompt').innerText()) + 1);
+      await p.getByTestId('miss').waitFor();
+      await p.waitForTimeout(300);
+      const factTop = () => p.locator('.miss .fact').evaluate((el) => el.getBoundingClientRect().top);
+      const before = await factTop();
+      await p.getByRole('button', { name: 'Show me' }).tap();
+      await p.locator('.hint svg').waitFor();
+      assert.equal(await factTop(), before);
+      // The tallest picture (12 × 12) must not reach the OK button. Same markup, stretched.
+      const r = await p.evaluate(() => {
+        const svg = document.querySelector('.hint svg');
+        svg.setAttribute('viewBox', '0 0 280 280');
+        svg.setAttribute('width', '300');
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        return { hintBottom: box('.hint').bottom, okTop: box('.miss .row').top, factTop: box('.miss .fact').top, okH: box('.miss .soft-btn').height, okBottom: box('.miss .row').bottom, h: innerHeight };
+      });
+      assert.ok(r.hintBottom <= r.okTop && r.factTop >= 44 && r.okBottom <= r.h && r.okH >= 56, JSON.stringify(r));
+    });
     await c2.close();
   }
 } catch {

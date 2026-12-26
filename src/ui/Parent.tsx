@@ -1,12 +1,12 @@
-import type { ComponentChildren } from 'preact';
-import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren, RefObject } from 'preact';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Controller } from '../app/controller';
 import type { SyncClient } from '../app/sync';
 import { APP_VERSION, BUILD_BRANCH, BUILD_COMMIT, BUILD_TIME, ensurePersistence, isIOS, isStandalone, sw, type PersistInfo } from '../app/platform';
 import { dayKey, daysAgoStart } from '../core/day';
 import { familyOrder } from '../core/deck';
 import { dueCards } from '../core/plan';
-import { cardStats, counts, learnState, recentCards, type CardStats, type LearnState, type RecentCard } from '../core/stats';
+import { cardStats, counts, learnState, MASTERED_DAYS, recentCards, type CardStats, type LearnState, type RecentCard } from '../core/stats';
 import { familyProgress } from '../core/unlock';
 import {
   Again,
@@ -71,7 +71,7 @@ const GENERAL: { key: string; label: string; unit?: string; min: number; max: nu
   { key: 'maxMinutesPerSession', label: 'Max minutes per session', min: 1, max: 60, get: (s) => s.maxMinutesPerSession, patch: (v) => ({ maxMinutesPerSession: v }) },
   {
     key: 'requestRetention',
-    label: 'Target retention (%)',
+    label: 'Target retention',
     unit: '%',
     min: 70,
     max: 97,
@@ -82,6 +82,14 @@ const GENERAL: { key: string; label: string; unit?: string; min: number; max: nu
 
 const SPEED_KEYS = ['fastMs', 'slowMs', 'lapseMs'] as const;
 const speedsDiffer = (ds: DeckSettings | undefined) => !!ds && SPEED_KEYS.some((k) => ds[k] !== DEFAULT_DECK_SETTINGS[k]);
+
+/** Sections of the parent view, in page order, for the jump links. */
+const SECTIONS = [
+  { id: 'sec-today', label: 'Today' },
+  { id: 'sec-progress', label: 'Progress' },
+  { id: 'sec-settings', label: 'Settings' },
+  { id: 'sec-sync', label: 'Sync & backup' },
+] as const;
 
 export function Parent({
   c,
@@ -117,11 +125,13 @@ export function Parent({
   const sharedExtraMs = decksShareExtra ? (deckExtraValues[0] ?? DEFAULT_DECK_SETTINGS.perExtraDigitMs) : null;
   const extraDiffers = deckExtraValues.some((v) => v !== DEFAULT_DECK_SETTINGS.perExtraDigitMs);
 
+  const msgTimer = useRef<number | undefined>(undefined);
   const flash = (m: string) => {
+    window.clearTimeout(msgTimer.current); // or the last message's timer would cut this one short
     setMsg(m);
-    window.setTimeout(() => setMsg(null), 4000);
+    msgTimer.current = window.setTimeout(() => setMsg(null), 4000);
   };
-  const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   return (
     <div class="parent" data-testid="parent">
@@ -132,28 +142,18 @@ export function Parent({
             {s.role === 'parent' ? 'Practise on this device' : 'Back to practice'}
           </button>
         </div>
-        <nav class="jump-nav" aria-label="Sections">
-          <button type="button" onClick={() => jumpTo('sec-progress')}>
-            Progress
-          </button>
-          <button type="button" onClick={() => jumpTo('sec-settings')}>
-            Settings
-          </button>
-          <button type="button" onClick={() => jumpTo('sec-sync')}>
-            Sync &amp; backup
-          </button>
-        </nav>
+        <JumpNav body={bodyRef} />
       </header>
       {msg && (
         <div class="toast" role="status" data-testid="toast">
           {msg}
         </div>
       )}
-      <div class="body" data-testid="parent-body">
+      <div class="body" data-testid="parent-body" ref={bodyRef}>
       <div class="body-in">
       {sw.updateAvailable && (
-        <div class="panel warn">
-          A new version of the app is available.{' '}
+        <div class="panel warn banner">
+          <span>A new version of the app is available.</span>
           <button type="button" class="btn primary" onClick={() => void sw.apply()}>
             Update now
           </button>
@@ -170,30 +170,16 @@ export function Parent({
 
       <div class="dash">
         <div class="col">
-      <h2>Today</h2>
+      <h2 id="sec-today">Today</h2>
       <div class="stats">
         <Stat n={n.dueToday} l="due today" />
         <Stat n={n.reviewsToday} l="answers today" />
         <Stat n={n.reviewsThisWeek} l="7-day answers" />
-        <Stat n={n.new} l="new (not seen)" />
-        <Stat n={n.learning} l="learning (< 7 days)" />
-        <Stat n={n.review} l="learned (≥ 7 days)" />
       </div>
       <RecentCardsPanel items={recent} now={now} dayStartHour={c.settings.dayStartHour} />
 
       <h2 id="sec-progress">Progress</h2>
-      <div class="legend">
-        {(['locked', 'new', 'learning', 'learned', 'mastered', 'suspended'] as LearnState[]).map((s) => (
-          <span key={s}>
-            <i class={`s-${s}`} />
-            {s === 'learning' ? 'learning (<7 d)' : s === 'learned' ? 'learned (≥7 d)' : s === 'mastered' ? 'mastered (≥30 d)' : s}
-          </span>
-        ))}
-        <span>
-          <i class="s-new s-due" />
-          due today
-        </span>
-      </div>
+      <ProgressSummary c={c} dueToday={n.dueToday} />
       {c.decks.map((d) => (
         <DeckProgress key={d.deckId} c={c} deck={d} stats={stats} due={due} now={now} />
       ))}
@@ -232,7 +218,7 @@ export function Parent({
 
       <h2>Backup and decks</h2>
       <div class="panel">
-        <div class="field">
+        <div class="field info">
           <span>Last backed up</span>
           <b data-testid="last-backup">{fmtDate(c.settings.lastBackupAt)}</b>
         </div>
@@ -262,23 +248,23 @@ export function Parent({
 
       <h2>This device</h2>
       <div class="panel">
-        <div class="field">
+        <div class="field info">
           <span>Persistent storage</span>
           <b data-testid="persist">
             {!persist ? '…' : !persist.supported ? 'not supported' : persist.persisted ? 'granted' : 'not granted (best-effort)'}
           </b>
         </div>
         {persist?.usage !== undefined && (
-          <div class="field">
+          <div class="field info">
             <span>Storage used</span>
             <span>{(persist.usage / 1024).toFixed(0)} KB</span>
           </div>
         )}
-        <div class="field">
+        <div class="field info">
           <span>Running as</span>
           <span>{isStandalone() ? 'home-screen app' : 'browser tab'}</span>
         </div>
-        <div class="field">
+        <div class="field info">
           <span>App build</span>
           <span data-testid="version">
             {APP_VERSION}{' '}
@@ -288,12 +274,12 @@ export function Parent({
             </span>
           </span>
         </div>
-        <div class="field">
+        <div class="field info">
           <span>Offline</span>
           <span>{sw.registered ? (sw.offlineReady || navigator.serviceWorker?.controller ? 'ready' : 'installing…') : 'not available'}</span>
         </div>
         <SafeAreaInfo />
-        <div class="field">
+        <div class="field info">
           <span>Answers logged</span>
           <span>{c.events.filter((e) => e.kind === 'review').length}</span>
         </div>
@@ -323,6 +309,41 @@ export function Parent({
   );
 }
 
+/**
+ * Jump links that mark the section in view. Its own component, so scrolling re-renders
+ * these buttons and not the whole parent view.
+ */
+function JumpNav({ body }: { body: RefObject<HTMLDivElement | null> }) {
+  const [section, setSection] = useState<string>(SECTIONS[0].id);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    // The last section whose heading has reached the upper third; at the very end, the last one.
+    const onScroll = () => {
+      const { top, height } = el.getBoundingClientRect();
+      const atEnd = el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+      const passed = SECTIONS.filter(({ id }) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) <= top + height / 3);
+      setSection((atEnd ? SECTIONS[SECTIONS.length - 1] : (passed[passed.length - 1] ?? SECTIONS[0])).id);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [body]);
+  const jumpTo = (id: string) =>
+    document.getElementById(id)?.scrollIntoView({
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  return (
+    <nav class="jump-nav" aria-label="Sections">
+      {SECTIONS.map(({ id, label }) => (
+        <button key={id} type="button" aria-current={section === id ? 'true' : undefined} onClick={() => jumpTo(id)}>
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 /** Shows what the device reports for the top safe area, to diagnose iOS status-bar overlap. */
 function SafeAreaInfo() {
   const probe = useRef<HTMLDivElement>(null);
@@ -335,7 +356,7 @@ function SafeAreaInfo() {
     setTxt(`top ${cs.paddingTop}, bottom ${cs.paddingBottom} · viewport ${innerWidth}×${innerHeight}${vv ? ` (offset ${Math.round(vv.offsetTop)})` : ''}`);
   }, []);
   return (
-    <div class="field">
+    <div class="field info">
       <span>Safe area</span>
       <span class="small muted" data-testid="safe-area">
         <span ref={probe} style={{ position: 'absolute', visibility: 'hidden', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }} />
@@ -350,6 +371,54 @@ function Stat({ n, l }: { n: number; l: string }) {
     <div class="stat">
       <div class="n">{n}</div>
       <div class="l">{l}</div>
+    </div>
+  );
+}
+
+/** Every fact by how well it is known, furthest first. The bar's legend is also the key to the grids below. */
+const STATE_ORDER: LearnState[] = ['mastered', 'learned', 'learning', 'new', 'locked', 'suspended'];
+
+function ProgressSummary({ c, dueToday }: { c: Controller; dueToday: number }) {
+  const tally = new Map<LearnState, number>();
+  for (const card of c.cards) {
+    const ls = learnState(card, c.states, c.settings);
+    tally.set(ls, (tally.get(ls) ?? 0) + 1);
+  }
+  const days = c.settings.unlockStabilityDays;
+  const label: Record<LearnState, string> = {
+    mastered: `mastered (${MASTERED_DAYS}+ d)`,
+    learned: `learned (${days}+ d)`,
+    learning: 'learning',
+    new: 'new',
+    locked: 'locked',
+    suspended: 'suspended',
+  };
+  const present = STATE_ORDER.filter((x) => tally.get(x));
+  const learned = (tally.get('mastered') ?? 0) + (tally.get('learned') ?? 0);
+  return (
+    <div class="panel summary" data-testid="progress-summary">
+      <div class="summary-head">
+        <b class="n">{learned}</b> <span class="muted">of {c.cards.length} facts learned</span>
+      </div>
+      <div class="stack" aria-hidden="true">
+        {present.map((x) => (
+          <i key={x} class={`s-${x}`} style={{ flexGrow: tally.get(x) }} title={`${tally.get(x)} ${label[x]}`} />
+        ))}
+      </div>
+      <ul class="legend">
+        {present.map((x) => (
+          <li key={x}>
+            <i class={`s-${x}`} />
+            <b>{tally.get(x)}</b> {label[x]}
+          </li>
+        ))}
+        {dueToday > 0 && (
+          <li>
+            <i class="s-due" />
+            <b>{dueToday}</b> due today
+          </li>
+        )}
+      </ul>
     </div>
   );
 }
@@ -445,6 +514,11 @@ function NumField({
   const id = useId();
   const changed = rec !== undefined && value !== rec;
   const shown = value === null ? '' : String(value);
+  // Uncontrolled: a re-render (a sync, a toast going away) must not wipe a half-typed number.
+  const input = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (input.current) input.current.value = shown;
+  }, [shown]);
   return (
     <div class={`field${changed ? ' changed' : ''}`} data-testid={testId}>
       <div class="field-label">
@@ -461,27 +535,39 @@ function NumField({
           </span>
         )}
       </div>
-      <input
-        id={id}
-        type="number"
-        inputMode="decimal"
-        value={shown}
-        placeholder={value === null ? (placeholder ?? 'off') : undefined}
-        min={min}
-        max={max}
-        step={step}
-        onChange={(e) => {
-          const el = e.target as HTMLInputElement;
-          const v = Number(el.value);
-          if (el.value === '' || !Number.isFinite(v)) {
-            el.value = shown;
-            return;
-          }
-          void Promise.resolve(onSet(Math.min(max, Math.max(min, v)))).catch(() => {
-            el.value = shown;
-          });
-        }}
-      />
+      <span class="num">
+        <input
+          id={id}
+          ref={input}
+          type="number"
+          class={unit ? 'has-unit' : undefined}
+          aria-describedby={unit ? `${id}-unit` : undefined}
+          inputMode="decimal"
+          defaultValue={shown}
+          placeholder={value === null ? (placeholder ?? 'off') : undefined}
+          min={min}
+          max={max}
+          step={step}
+          onChange={(e) => {
+            const el = e.target as HTMLInputElement;
+            const v = Number(el.value);
+            if (el.value === '' || !Number.isFinite(v)) {
+              el.value = shown;
+              return;
+            }
+            const clamped = Math.min(max, Math.max(min, v));
+            el.value = String(clamped);
+            void Promise.resolve(onSet(clamped)).catch(() => {
+              el.value = shown;
+            });
+          }}
+        />
+        {unit && (
+          <span class="unit" id={`${id}-unit`}>
+            {unit.trim()}
+          </span>
+        )}
+      </span>
     </div>
   );
 }
@@ -609,14 +695,14 @@ function DeckProgress({
               <div class="fam" key={f}>
                 <div class="fam-info">
                   <span>{deck.familyNames?.[f] ?? f}</span>
-                  {(susp || !unlocked) && <span class="muted small">{susp ? 'suspended' : 'locked'}</span>}
+                  <span class="muted small">{susp ? 'suspended' : unlocked ? `${Math.round(p * 100)}% learned` : 'locked'}</span>
                 </div>
                 {unlocked && (
-                  <span class="bar" title={`${Math.round(p * 100)}% learned`}>
+                  <span class="bar" aria-hidden="true">
                     <div style={{ width: `${p * 100}%` }} />
                   </span>
                 )}
-                <button type="button" class="btn small" onClick={() => void c.toggleSuspendFamily(f)}>
+                <button type="button" class="btn small quiet" onClick={() => void c.toggleSuspendFamily(f)}>
                   {susp ? 'Resume' : 'Suspend'}
                 </button>
               </div>
@@ -652,27 +738,48 @@ function CardDetail({
 }) {
   const s = c.states.get(card.id);
   const susp = c.settings.suspendedCards.includes(card.id);
+  const ls = learnState(card, c.states, c.settings);
   return (
     <div class="panel card-detail" data-testid="card-detail">
       <div class="card-detail-head">
-        <b>
-          {card.prompt} = {card.answer}
-        </b>
+        <div class="card-detail-title">
+          <b>
+            {card.prompt} = {card.answer}
+          </b>
+          <span class="state small">
+            <i class={`s-${ls}`} />
+            {ls}
+          </span>
+        </div>
         <button type="button" class="icon-close" aria-label="Close card details" onClick={onClose}>
           ×
         </button>
       </div>
-      <div class="small">
-        Accuracy (first try): {pct(st?.accuracy ?? null)} · Median time: {fmtSec(st?.medianMs ?? null)} · Answers: {st?.attempts ?? 0}
-      </div>
-      {s && (
-        <div class="small muted">
-          Stability: {s.stability.toFixed(1)} d · {fmtDue(s.due, isDue, now)} · Lapses: {s.lapses} · {s.consecutiveCorrect} in a row
-        </div>
-      )}
+      <dl class="facts">
+        <Fact k="First try right" v={pct(st?.accuracy ?? null)} />
+        <Fact k="Median time" v={fmtSec(st?.medianMs ?? null)} />
+        <Fact k="Answers" v={st?.attempts ?? 0} />
+        {s && (
+          <>
+            <Fact k="Stability" v={`${s.stability.toFixed(1)} days`} />
+            <Fact k="In a row" v={s.consecutiveCorrect} />
+            <Fact k="Lapses" v={s.lapses} />
+          </>
+        )}
+      </dl>
+      {s && <p class="small muted">{fmtDue(s.due, isDue, now)}</p>}
       <button type="button" class="btn small" style={{ marginTop: '8px' }} onClick={() => void c.toggleSuspendCard(card.id)}>
         {susp ? 'Resume card' : 'Suspend card'}
       </button>
+    </div>
+  );
+}
+
+function Fact({ k, v }: { k: string; v: string | number }) {
+  return (
+    <div>
+      <dt>{k}</dt>
+      <dd>{v}</dd>
     </div>
   );
 }
@@ -703,7 +810,7 @@ function NumberPadPanel({
         {cal && <span class="muted small">{fmtShortDate(cal.completedAt, now)}</span>}
       </div>
       <NumField
-        label="Extra time per digit (s)"
+        label="Extra time per digit"
         value={sharedExtraMs === null ? null : Math.round(sharedExtraMs) / 1000}
         rec={DEFAULT_DECK_SETTINGS.perExtraDigitMs / 1000}
         unit=" s"
@@ -810,12 +917,12 @@ function DeckSettingsPanel({
       </div>
       <label class="field">
         <span>Include in practice</span>
-        <input type="checkbox" checked={ds.enabled} onChange={(e) => set({ enabled: (e.target as HTMLInputElement).checked })} />
+        <input type="checkbox" role="switch" class="switch" checked={ds.enabled} onChange={(e) => set({ enabled: (e.target as HTMLInputElement).checked })} />
       </label>
       <NumField
         label={
           <>
-            <GradeBadge grade="Easy" /> up to (s)
+            <GradeBadge grade="Easy" /> up to
           </>
         }
         value={sec(ds.fastMs)}
@@ -830,7 +937,7 @@ function DeckSettingsPanel({
       <NumField
         label={
           <>
-            <GradeBadge grade="Good" /> up to (s)
+            <GradeBadge grade="Good" /> up to
           </>
         }
         value={sec(ds.slowMs)}
@@ -845,7 +952,7 @@ function DeckSettingsPanel({
       <NumField
         label={
           <>
-            <GradeBadge grade="Hard" /> up to (s)
+            <GradeBadge grade="Hard" /> up to
           </>
         }
         value={sec(ds.lapseMs)}

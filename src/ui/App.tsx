@@ -4,6 +4,7 @@ import { isIOS, isStandalone, sw } from '../app/platform';
 import type { SyncClient } from '../app/sync';
 import { formatFamilyKey, parseFamilyKey } from '../core/sync';
 import { JoinForm, useSync } from './SyncPanel';
+import { Moon, PhoneAdd, ShareIcon, Sprout, Star } from './Art';
 import { HoldButton } from './HoldButton';
 import { PadPractice } from './PadPractice';
 import { Parent } from './Parent';
@@ -134,11 +135,11 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
           {gate}
         </div>
         <div class="center" data-testid="done">
-          <div class="emoji">⭐</div>
+          <Star />
           <h1 class="title">Well done!</h1>
           <p class="sub">{lastCount === 1 ? 'You practised 1 fact.' : `You practised ${lastCount} facts.`}</p>
-          <p class="sub">That's all for now.</p>
-          <button type="button" class="big-btn" style={{ fontSize: '24px', marginTop: '20px' }} onClick={() => setView('home')}>
+          <p class="sub">That’s all for now.</p>
+          <button type="button" class="big-btn" onClick={() => setView('home')}>
             Finish
           </button>
         </div>
@@ -156,7 +157,7 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
       <div class="center" data-testid="home">
         {n > 0 ? (
           <>
-            <div class="emoji">🌱</div>
+            <Sprout />
             <h1 class="title">Ready to practise?</h1>
             <p class="sub">{n === 1 ? '1 card today' : `${n} cards today`}</p>
             <button
@@ -173,7 +174,7 @@ export function App({ c, s }: { c: Controller; s: SyncClient }) {
           </>
         ) : (
           <>
-            <div class="emoji">🌙</div>
+            <Moon />
             <h1 class="title">All done for today</h1>
             <p class="sub">See you tomorrow!</p>
           </>
@@ -194,11 +195,11 @@ function InstallHint({ joinKey, onContinue }: { joinKey: string | null; onContin
     return (
       <div class="screen">
         <div class="install" data-testid="install-hint">
-          <h1 class="title" style={{ fontSize: '26px', textAlign: 'center' }}>
+          <h1 class="title">
             Join a family on this device
           </h1>
           <p>Safari and the home-screen app keep separate data, so join from inside the app:</p>
-          <ol>
+          <ol class="steps">
             <li>
               Copy the family code:
               <div class="code" data-testid="install-code">
@@ -215,7 +216,7 @@ function InstallHint({ joinKey, onContinue }: { joinKey: string | null; onContin
               </button>
             </li>
             <li>
-              Tap <b>Share</b> <span aria-hidden="true">(□↑)</span>, then <b>Add to Home Screen</b>.
+              Tap <b>Share</b> <ShareIcon />, then <b>Add to Home Screen</b>.
             </li>
             <li>
               Open <b>Facts</b> from the home screen, tap <b>Join a family</b> and paste the code.
@@ -228,16 +229,14 @@ function InstallHint({ joinKey, onContinue }: { joinKey: string | null; onContin
   return (
     <div class="screen">
       <div class="install" data-testid="install-hint">
-        <div class="emoji" style={{ textAlign: 'center' }}>
-          📲
-        </div>
-        <h1 class="title" style={{ fontSize: '26px', textAlign: 'center' }}>
+        <PhoneAdd />
+        <h1 class="title">
           Add to Home Screen first
         </h1>
         <p>This app keeps its progress on this device. Install it before practising, because Safari and the home-screen app keep separate data, and Safari may clear data for sites not used for a week.</p>
-        <ol>
+        <ol class="steps">
           <li>
-            Tap the <b>Share</b> button <span aria-hidden="true">(□↑)</span> in Safari.
+            Tap the <b>Share</b> button <ShareIcon /> in Safari.
           </li>
           <li>
             Choose <b>Add to Home Screen</b>, then <b>Add</b>.

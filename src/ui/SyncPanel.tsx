@@ -73,7 +73,7 @@ export function JoinForm({ s, initial = '', onDone, onCancel }: { s: SyncClient;
           data-testid="join-code"
         />
       </label>
-      <fieldset>
+      <fieldset class="choices">
         <legend>This device is…</legend>
         <label>
           <input type="radio" name="role" checked={role === 'child'} onChange={() => setRole('child')} /> the child’s (for practising)
@@ -179,9 +179,10 @@ export function SyncPanel({ s, flash }: { s: SyncClient; flash: (m: string) => v
   const link = joinLinkFor(s)!;
   return (
     <div class="panel" data-testid="sync-panel">
-      <div class="field">
+      <div class="field info">
         <span>Status</span>
         <b data-testid="sync-status">
+          <i class={`status-dot ${st.error ? 'bad' : st.syncing || st.pending > 0 ? 'busy' : 'ok'}`} aria-hidden="true" />
           {st.syncing ? 'syncing…' : st.error ? st.error : `synced ${ago(st.lastSyncAt)}`}
           {st.pending > 0 && !st.syncing ? ` (${st.pending} waiting)` : ''}
         </b>
